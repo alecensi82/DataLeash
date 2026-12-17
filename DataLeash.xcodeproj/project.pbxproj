@@ -1,0 +1,382 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		DA7A1EA5000000000000F002 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = DA7A1EA5000000000000A004 /* Assets.xcassets */; };
+		DA7A1EA5000000000000F001 /* com.alessandrocensi.DataLeash.Filter.systemextension in Embed System Extensions */ = {isa = PBXBuildFile; fileRef = DA7A1EA5000000000000A002 /* com.alessandrocensi.DataLeash.Filter.systemextension */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		DA7A1EA5000000000000C001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DA7A1EA5000000000000E001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DA7A1EA5000000000000D002;
+			remoteInfo = DataLeashFilter;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		DA7A1EA5000000000000B004 /* Embed System Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(SYSTEM_EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			files = (
+				DA7A1EA5000000000000F001 /* com.alessandrocensi.DataLeash.Filter.systemextension in Embed System Extensions */,
+			);
+			name = "Embed System Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		DA7A1EA5000000000000A004 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		DA7A1EA5000000000000A001 /* DataLeash.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DataLeash.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DA7A1EA5000000000000A002 /* com.alessandrocensi.DataLeash.Filter.systemextension */ = {isa = PBXFileReference; explicitFileType = "wrapper.system-extension"; includeInIndex = 0; path = com.alessandrocensi.DataLeash.Filter.systemextension; sourceTree = BUILT_PRODUCTS_DIR; };
+		DA7A1EA5000000000000A003 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		DA7A1EA5000000000000A101 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; name = App; path = Sources/App; sourceTree = "<group>"; };
+		DA7A1EA5000000000000A102 /* Extension */ = {isa = PBXFileSystemSynchronizedRootGroup; name = Extension; path = Sources/Extension; sourceTree = "<group>"; };
+		DA7A1EA5000000000000A103 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; name = Shared; path = Sources/Shared; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		DA7A1EA5000000000000B002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DA7A1EA5000000000000B006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		DA7A1EA5000000000000A201 = {
+			isa = PBXGroup;
+			children = (
+				DA7A1EA5000000000000A003 /* Config.xcconfig */,
+				DA7A1EA5000000000000A101 /* App */,
+				DA7A1EA5000000000000A102 /* Extension */,
+				DA7A1EA5000000000000A103 /* Shared */,
+				DA7A1EA5000000000000A203 /* Resources */,
+				DA7A1EA5000000000000A202 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		DA7A1EA5000000000000A203 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				DA7A1EA5000000000000A004 /* Assets.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		DA7A1EA5000000000000A202 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				DA7A1EA5000000000000A001 /* DataLeash.app */,
+				DA7A1EA5000000000000A002 /* com.alessandrocensi.DataLeash.Filter.systemextension */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		DA7A1EA5000000000000D001 /* DataLeash */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DA7A1EA50000000000008002 /* Build configuration list for PBXNativeTarget "DataLeash" */;
+			buildPhases = (
+				DA7A1EA5000000000000B001 /* Sources */,
+				DA7A1EA5000000000000B002 /* Frameworks */,
+				DA7A1EA5000000000000B003 /* Resources */,
+				DA7A1EA5000000000000B004 /* Embed System Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DA7A1EA5000000000000C002 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				DA7A1EA5000000000000A101 /* App */,
+				DA7A1EA5000000000000A103 /* Shared */,
+			);
+			name = DataLeash;
+			productName = DataLeash;
+			productReference = DA7A1EA5000000000000A001 /* DataLeash.app */;
+			productType = "com.apple.product-type.application";
+		};
+		DA7A1EA5000000000000D002 /* DataLeashFilter */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DA7A1EA50000000000008003 /* Build configuration list for PBXNativeTarget "DataLeashFilter" */;
+			buildPhases = (
+				DA7A1EA5000000000000B005 /* Sources */,
+				DA7A1EA5000000000000B006 /* Frameworks */,
+				DA7A1EA5000000000000B007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				DA7A1EA5000000000000A102 /* Extension */,
+				DA7A1EA5000000000000A103 /* Shared */,
+			);
+			name = DataLeashFilter;
+			productName = DataLeashFilter;
+			productReference = DA7A1EA5000000000000A002 /* com.alessandrocensi.DataLeash.Filter.systemextension */;
+			productType = "com.apple.product-type.system-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		DA7A1EA5000000000000E001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					DA7A1EA5000000000000D001 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					DA7A1EA5000000000000D002 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = DA7A1EA50000000000008001 /* Build configuration list for PBXProject "DataLeash" */;
+			developmentRegion = it;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				it,
+				en,
+				Base,
+			);
+			mainGroup = DA7A1EA5000000000000A201;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = DA7A1EA5000000000000A202 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				DA7A1EA5000000000000D001 /* DataLeash */,
+				DA7A1EA5000000000000D002 /* DataLeashFilter */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		DA7A1EA5000000000000B003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DA7A1EA5000000000000F002 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DA7A1EA5000000000000B007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		DA7A1EA5000000000000B001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DA7A1EA5000000000000B005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		DA7A1EA5000000000000C002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DA7A1EA5000000000000D002 /* DataLeashFilter */;
+			targetProxy = DA7A1EA5000000000000C001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		DA7A1EA50000000000009001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = DA7A1EA5000000000000A003 /* Config.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		DA7A1EA50000000000009002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = DA7A1EA5000000000000A003 /* Config.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MARKETING_VERSION = 1.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		DA7A1EA50000000000009003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Resources/DataLeash.entitlements;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				INFOPLIST_FILE = "Resources/Info-App.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).DataLeash";
+				PRODUCT_NAME = DataLeash;
+			};
+			name = Debug;
+		};
+		DA7A1EA50000000000009004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Resources/DataLeash.entitlements;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				INFOPLIST_FILE = "Resources/Info-App.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).DataLeash";
+				PRODUCT_NAME = DataLeash;
+			};
+			name = Release;
+		};
+		DA7A1EA50000000000009005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Resources/DataLeashFilter.entitlements;
+				ENABLE_APP_SANDBOX = YES;
+				INFOPLIST_FILE = "Resources/Info-Filter.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).DataLeash.Filter";
+				PRODUCT_MODULE_NAME = DataLeashFilter;
+				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		DA7A1EA50000000000009006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Resources/DataLeashFilter.entitlements;
+				ENABLE_APP_SANDBOX = YES;
+				INFOPLIST_FILE = "Resources/Info-Filter.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).DataLeash.Filter";
+				PRODUCT_MODULE_NAME = DataLeashFilter;
+				PRODUCT_NAME = "$(PRODUCT_BUNDLE_IDENTIFIER)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		DA7A1EA50000000000008001 /* Build configuration list for PBXProject "DataLeash" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DA7A1EA50000000000009001 /* Debug */,
+				DA7A1EA50000000000009002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DA7A1EA50000000000008002 /* Build configuration list for PBXNativeTarget "DataLeash" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DA7A1EA50000000000009003 /* Debug */,
+				DA7A1EA50000000000009004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DA7A1EA50000000000008003 /* Build configuration list for PBXNativeTarget "DataLeashFilter" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DA7A1EA50000000000009005 /* Debug */,
+				DA7A1EA50000000000009006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = DA7A1EA5000000000000E001 /* Project object */;
+}

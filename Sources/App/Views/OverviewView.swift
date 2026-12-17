@@ -1,0 +1,185 @@
+import SwiftUI
+
+struct OverviewView: View {
+    @EnvironmentObject var model: AppModel
+    @Binding var section: MainSection?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                hero
+                HealthBanner()
+                cards
+                HStack(alignment: .top, spacing: 16) {
+                    topApps
+                    VStack(spacing: 16) {
+                        networkBox
+                        recentlyBlocked
+                    }
+                }
+            }
+            .padding(24)
+        }
+    }
+
+    // MARK: - Interruttore
+
+    private var hero: some View {
+        HStack(spacing: 18) {
+            PowerButton(active: model.isActive, size: 64) { model.toggleActive() }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.isActive ? "DataLeash è attiva" : "DataLeash è spenta")
+                    .font(.title.bold())
+                Text(model.isActive
+                     ? "Solo le app consentite nel profilo «\(model.currentProfile?.name ?? "")» possono usare la rete."
+                     : "Tutte le app possono usare la rete. DataLeash continua a contare i dati.")
+                    .foregroundStyle(.secondary)
+                if let rule = model.settings.autoActivatedByRule.flatMap({ id in model.settings.rules.first { $0.id == id } }) {
+                    Label("Attivata in automatico: \(rule.condition.label)", systemImage: "wand.and.stars")
+                        .font(.caption)
+                        .foregroundStyle(Theme.brand)
+                }
+            }
+            Spacer()
+        }
+        .padding(20)
+        .background(
+            RoundedRectangle(cornerRadius: 16)
+                .fill(model.isActive ? Theme.brand.opacity(0.10) : Color(nsColor: .controlBackgroundColor))
+        )
+    }
+
+    // MARK: - Schede
+
+    private var cards: some View {
+        let plan = model.planTotal
+        let fmt = DateFormatter.localizedString(from: model.billingPeriodStart(), dateStyle: .medium, timeStyle: .none)
+        return HStack(spacing: 12) {
+            StatCard(title: "Sessione",
+                     value: model.session.start == nil ? "—" : Bytes.format(model.session.total.total),
+                     subtitle: model.session.start.map { "Dal \(DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .short))" } ?? "Attiva DataLeash per iniziare",
+                     symbol: "timer")
+            StatCard(title: "Oggi",
+                     value: Bytes.format(model.todayTotal.total),
+                     subtitle: "↓ \(Bytes.short(model.todayTotal.bytesIn))  ↑ \(Bytes.short(model.todayTotal.bytesOut))",
+                     symbol: "sun.max", tint: Theme.download)
+            StatCard(title: "Operatore attuale",
+                     value: model.currentOperator?.displayName ?? (model.operatorLookupRunning ? "Rilevamento…" : "—"),
+                     subtitle: model.currentOperator.map { op in
+                        let p = model.operatorPeriodTotal(op).total
+                        return "Oggi \(Bytes.short(model.operatorTotal(op.id, period: .today).total)) · \(op.planEnabled ? "periodo" : "mese") \(Bytes.short(p))" + (op.limitBytes > 0 ? " su \(Bytes.short(op.limitBytes))" : "")
+                     } ?? "Sezione Operatori",
+                     symbol: model.currentOperator?.symbol ?? "antenna.radiowaves.left.and.right",
+                     tint: Theme.allowed,
+                     progress: model.currentOperator.flatMap { op in op.limitBytes > 0 ? Double(model.operatorPeriodTotal(op).total) / Double(op.limitBytes) : nil })
+            StatCard(title: model.settings.planEnabled ? "Piano dati" : "Questo mese",
+                     value: Bytes.format(plan.total),
+                     subtitle: model.settings.limitBytes > 0
+                        ? "su \(Bytes.format(model.settings.limitBytes)) · dal \(fmt)"
+                        : "Dal \(fmt) · nessun limite impostato",
+                     symbol: "simcard",
+                     tint: Theme.upload,
+                     progress: model.settings.limitBytes > 0 ? Double(plan.total) / Double(model.settings.limitBytes) : nil)
+        }
+    }
+
+    // MARK: - App più attive
+
+    private var topApps: some View {
+        let today = model.todayTotals.sorted { $0.value.total > $1.value.total }.prefix(8)
+        let maxValue = today.first?.value.total ?? 1
+        return GroupBox {
+            VStack(alignment: .leading, spacing: 10) {
+                if today.isEmpty {
+                    Text("Nessun consumo registrato oggi.")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 80)
+                }
+                ForEach(Array(today), id: \.key) { key, counter in
+                    HStack(spacing: 10) {
+                        AppIconView(key: key, size: 22)
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(model.knownApps[key]?.name ?? AppCatalog.shared.displayName(for: key, fallback: key))
+                                    .lineLimit(1)
+                                Spacer()
+                                Text(Bytes.short(counter.total)).monospacedDigit().foregroundStyle(.secondary)
+                            }
+                            .font(.callout)
+                            GeometryReader { geo in
+                                Capsule().fill(Theme.brand.opacity(0.75))
+                                    .frame(width: max(3, geo.size.width * CGFloat(Double(counter.total) / Double(max(maxValue, 1)))))
+                            }
+                            .frame(height: 5)
+                        }
+                    }
+                }
+                Button("Tutte le statistiche") { section = .stats }
+                    .buttonStyle(.link)
+            }
+            .padding(6)
+        } label: {
+            Label("App che consumano di più oggi", systemImage: "flame")
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Rete
+
+    private var networkBox: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 8) {
+                row("Connessione", model.network.isConnected ? model.network.interfaceLabel : "Nessuna")
+                row("Wi-Fi", model.network.ssid ?? (model.network.locationAuthorized ? "—" : "Serve il permesso di localizzazione"))
+                row("Rete a consumo / hotspot", model.network.isExpensive ? "Sì" : "No")
+                row("Modalità dati ridotti", model.network.isConstrained ? "Sì" : "No")
+                row("Connessioni aperte", "\(model.openFlows)")
+            }
+            .font(.callout)
+            .padding(6)
+        } label: {
+            Label("Rete", systemImage: "network")
+        }
+        .frame(width: 300)
+    }
+
+    private func row(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(.secondary)
+            Spacer()
+            Text(value).lineLimit(1)
+        }
+    }
+
+    private var recentlyBlocked: some View {
+        let blocked = model.knownApps.values
+            .filter { $0.lastBlocked != nil }
+            .sorted { ($0.lastBlocked ?? .distantPast) > ($1.lastBlocked ?? .distantPast) }
+            .prefix(5)
+        return GroupBox {
+            VStack(alignment: .leading, spacing: 8) {
+                if blocked.isEmpty {
+                    Text("Nessuna app bloccata finora.")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                }
+                ForEach(Array(blocked)) { app in
+                    HStack(spacing: 8) {
+                        AppIconView(key: app.key, size: 18)
+                        Text(app.name).lineLimit(1)
+                        Spacer()
+                        if let d = app.lastBlocked {
+                            Text(d, style: .relative).foregroundStyle(.secondary).font(.caption)
+                        }
+                    }
+                    .font(.callout)
+                    .contextMenu { TemporaryAllowMenu(key: app.key) }
+                }
+            }
+            .padding(6)
+        } label: {
+            Label("Bloccate di recente", systemImage: "hand.raised")
+        }
+        .frame(width: 300)
+    }
+}

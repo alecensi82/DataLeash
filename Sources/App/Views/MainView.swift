@@ -1,0 +1,94 @@
+import SwiftUI
+
+enum MainSection: String, CaseIterable, Identifiable {
+    case overview, apps, stats, operators, profiles, automation, limits, settings
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .overview: return "Panoramica"
+        case .apps: return "App"
+        case .stats: return "Statistiche"
+        case .operators: return "Operatori"
+        case .profiles: return "Profili"
+        case .automation: return "Attivazione automatica"
+        case .limits: return "Limiti"
+        case .settings: return "Impostazioni"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .overview: return "gauge.with.dots.needle.67percent"
+        case .apps: return "square.grid.2x2"
+        case .stats: return "chart.bar.xaxis"
+        case .operators: return "antenna.radiowaves.left.and.right"
+        case .profiles: return "person.crop.rectangle.stack"
+        case .automation: return "wand.and.stars"
+        case .limits: return "hand.raised"
+        case .settings: return "gearshape"
+        }
+    }
+}
+
+struct MainView: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.openWindow) private var openWindow
+    @State private var section: MainSection? = .overview
+
+    var body: some View {
+        NavigationSplitView {
+            List(MainSection.allCases, selection: $section) { s in
+                Label(s.title, systemImage: s.symbol).tag(s)
+            }
+            .navigationSplitViewColumnWidth(min: 190, ideal: 210)
+            .safeAreaInset(edge: .bottom) { sidebarFooter }
+        } detail: {
+            Group {
+                switch section ?? .overview {
+                case .overview: OverviewView(section: $section)
+                case .apps: AppsView()
+                case .stats: StatsView()
+                case .operators: OperatorsView()
+                case .profiles: ProfilesView()
+                case .automation: AutomationView()
+                case .limits: LimitsView()
+                case .settings: SettingsView()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .navigationTitle("DataLeash")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Toggle(isOn: Binding(get: { model.isActive }, set: { model.setActive($0) })) {
+                    Text(model.isActive ? "Attiva" : "Spenta")
+                }
+                .toggleStyle(.switch)
+                .tint(Theme.brand)
+                .help("Interruttore generale")
+            }
+        }
+        .sheet(isPresented: $model.showWelcome) {
+            WelcomeView()
+                .environmentObject(model)
+        }
+        .onAppear {
+            model.openWindowAction = { openWindow(id: "main") }
+        }
+    }
+
+    private var sidebarFooter: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(model.health == .ok ? (model.isActive ? Theme.brand : Theme.allowed) : .orange)
+                .frame(width: 8, height: 8)
+            Text(model.health == .ok ? (model.isActive ? "Filtro attivo" : "Solo conteggio") : "Filtro da configurare")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Spacer()
+        }
+        .padding(12)
+    }
+}

@@ -1,0 +1,7 @@
+build/
+Release/
+Backup/
+Proposte/
+.DS_Store
+xcuserdata/
+*.xcuserstate
