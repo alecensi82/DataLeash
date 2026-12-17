@@ -50,7 +50,10 @@ struct MenuBarLabel: View {
     var body: some View {
         HStack(spacing: 3) {
             Image(systemName: symbol)
-            if let value = model.menuBarValue() {
+            if model.settings.menuBarMetric == .speed {
+                Text("↓\(Bytes.rateShort(model.rateIn)) ↑\(Bytes.rateShort(model.rateOut))")
+                    .monospacedDigit()
+            } else if let value = model.menuBarValue() {
                 Text(Bytes.short(value))
                     .monospacedDigit()
             }

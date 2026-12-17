@@ -15,6 +15,7 @@ struct MenuBarView: View {
                     .padding(.bottom, 10)
             }
             usageStrip
+            speedStrip
             operatorStrip
             Divider()
             appList
@@ -102,6 +103,28 @@ struct MenuBarView: View {
             }
         }
         .padding(.vertical, 8)
+        .background(Color.primary.opacity(0.03))
+    }
+
+    private var speedStrip: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "speedometer").foregroundStyle(Theme.brand)
+            Label(Bytes.rate(model.rateIn), systemImage: "arrow.down")
+                .foregroundStyle(model.rateIn > 0 ? Theme.allowed : .secondary)
+            Label(Bytes.rate(model.rateOut), systemImage: "arrow.up")
+                .foregroundStyle(model.rateOut > 0 ? Theme.brand : .secondary)
+            Spacer()
+            Button("Test velocità") {
+                model.requestedSection = .speed
+                model.openWindowAction = { openWindow(id: "main") }
+                openWindow(id: "main")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            .buttonStyle(.borderless)
+        }
+        .font(.caption.monospacedDigit())
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
         .background(Color.primary.opacity(0.03))
     }
 
@@ -244,6 +267,12 @@ struct MenuAppRow: View {
                 }
             }
             Spacer(minLength: 4)
+            if let rate = model.appRates[app.key], rate >= 1_000 {
+                Text(Bytes.rate(rate))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Theme.allowed)
+                    .monospacedDigit()
+            }
             if !counter.isZero {
                 Text(Bytes.short(counter.total))
                     .font(.system(size: 11))

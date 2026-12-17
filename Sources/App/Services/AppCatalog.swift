@@ -101,4 +101,22 @@ enum Bytes {
         if v < 1_000_000_000 { return String(format: v < 10_000_000 ? "%.1f MB" : "%.0f MB", v / 1_000_000) }
         return String(format: "%.2f GB", v / 1_000_000_000)
     }
+
+    /// Velocità in byte/s, es. "1.2 MB/s".
+    static func rate(_ bytesPerSecond: Double) -> String {
+        if bytesPerSecond < 1 { return "0 KB/s" }
+        return short(Int64(bytesPerSecond)) + "/s"
+    }
+
+    /// Velocità compatta per la barra dei menu, es. "1.2M".
+    static func rateShort(_ v: Double) -> String {
+        if v < 1_000 { return "0K" }
+        if v < 1_000_000 { return String(format: "%.0fK", v / 1_000) }
+        return String(format: v < 10_000_000 ? "%.1fM" : "%.0fM", v / 1_000_000)
+    }
+
+    /// Megabit al secondo, l'unità usata dagli operatori.
+    static func mbps(_ v: Double) -> String {
+        String(format: v < 10 ? "%.1f" : "%.0f", v)
+    }
 }

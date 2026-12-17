@@ -147,8 +147,15 @@ struct KnownApp: Codable, Identifiable, Hashable {
 
 // MARK: - Impostazioni
 
+struct RateSample: Identifiable {
+    let date: Date
+    let bytesIn: Double
+    let bytesOut: Double
+    var id: Date { date }
+}
+
 enum MenuBarMetric: String, Codable, CaseIterable, Identifiable {
-    case session, today, plan, operatorPeriod, none
+    case session, today, plan, operatorPeriod, speed, none
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -156,6 +163,7 @@ enum MenuBarMetric: String, Codable, CaseIterable, Identifiable {
         case .today: return "Oggi"
         case .plan: return "Piano dati"
         case .operatorPeriod: return "Operatore attuale (periodo)"
+        case .speed: return "Velocità attuale"
         case .none: return "Nessuno"
         }
     }

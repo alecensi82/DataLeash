@@ -1,13 +1,14 @@
 import SwiftUI
 
 enum MainSection: String, CaseIterable, Identifiable {
-    case overview, apps, stats, operators, profiles, automation, limits, settings
+    case overview, speed, apps, stats, operators, profiles, automation, limits, settings
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .overview: return "Panoramica"
+        case .speed: return "Velocità"
         case .apps: return "App"
         case .stats: return "Statistiche"
         case .operators: return "Operatori"
@@ -21,6 +22,7 @@ enum MainSection: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .overview: return "gauge.with.dots.needle.67percent"
+        case .speed: return "speedometer"
         case .apps: return "square.grid.2x2"
         case .stats: return "chart.bar.xaxis"
         case .operators: return "antenna.radiowaves.left.and.right"
@@ -48,6 +50,7 @@ struct MainView: View {
             Group {
                 switch section ?? .overview {
                 case .overview: OverviewView(section: $section)
+                case .speed: SpeedView()
                 case .apps: AppsView()
                 case .stats: StatsView()
                 case .operators: OperatorsView()
@@ -76,6 +79,15 @@ struct MainView: View {
         }
         .onAppear {
             model.openWindowAction = { openWindow(id: "main") }
+            consumeRequestedSection()
+        }
+        .onChange(of: model.requestedSection) { _ in consumeRequestedSection() }
+    }
+
+    private func consumeRequestedSection() {
+        if let s = model.requestedSection {
+            section = s
+            model.requestedSection = nil
         }
     }
 

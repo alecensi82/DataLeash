@@ -237,7 +237,14 @@ struct HealthBanner: View {
             return ("Il filtro è disattivato", "Riattivalo per bloccare e contare.",
                     "Attiva filtro", { model.extensionManager.setFilterEnabled(true) })
         case .notConnected:
-            return ("Connessione al filtro in corso…", "Se resta così, reinstalla l'estensione dalle Impostazioni.",
+            if let since = model.disconnectedSince, Date().timeIntervalSince(since) > 180 {
+                return ("Il filtro funziona, ma l'app non riesce a collegarsi",
+                        "Capita a volte dopo un aggiornamento. I consumi restano salvati nel filtro e verranno recuperati: se non si risolve, riavvia il Mac.",
+                        "Riprova", {
+                            model.extensionManager.restartFilter(force: true)
+                        })
+            }
+            return ("Connessione al filtro in corso…", "Di solito si risolve da sola in pochi secondi.",
                     nil, {})
         }
     }

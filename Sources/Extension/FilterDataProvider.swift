@@ -31,6 +31,7 @@ final class FilterDataProvider: NEFilterDataProvider {
     static func localNetworkRules() -> [NEFilterRule] {
         let networks: [(String, Int)] = [
             ("10.0.0.0", 8), ("172.16.0.0", 12), ("192.168.0.0", 16),
+            ("100.64.0.0", 10), // CGNAT/Tailscale: il traffico vero passa dal tunnel ed è già contato
             ("127.0.0.0", 8), ("169.254.0.0", 16), ("224.0.0.0", 4),
             ("::1", 128), ("fe80::", 10), ("fc00::", 7), ("ff00::", 8),
         ]
@@ -44,7 +45,12 @@ final class FilterDataProvider: NEFilterDataProvider {
     // MARK: - Nuovi flussi
 
     override func handleNewFlow(_ flow: NEFilterFlow) -> NEFilterNewFlowVerdict {
-        guard flow is NEFilterSocketFlow else { return .allow() }
+        guard let socketFlow = flow as? NEFilterSocketFlow else { return .allow() }
+        // Dispositivi della stessa rete (es. NAS con IPv6 pubblico): non è traffico internet.
+        if let remote = socketFlow.remoteEndpoint as? NWHostEndpoint,
+           LocalNetwork.shared.isOnLink(remote.hostname) {
+            return .allow()
+        }
         let app = resolver.resolve(flow)
 
         guard engine.permits(app) else {

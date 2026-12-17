@@ -19,6 +19,13 @@ final class AppModel: ObservableObject {
     @Published private(set) var filterConnected = false
     @Published private(set) var filterVersion: String?
     @Published private(set) var openFlows = 0
+    /// Velocità internet attuale in byte/s (solo traffico che passa dal filtro, reti locali escluse).
+    @Published private(set) var rateIn: Double = 0
+    @Published private(set) var rateOut: Double = 0
+    @Published private(set) var appRates: [String: Double] = [:]
+    /// Ultimi campioni (circa 2 minuti) per il grafico.
+    @Published private(set) var rateHistory: [RateSample] = []
+    private var lastRateSampleAt: Date?
     @Published private(set) var limitBlocking = false
     @Published private(set) var lastReportAt: Date?
     @Published private(set) var operatorStore = OperatorStore()
@@ -27,11 +34,14 @@ final class AppModel: ObservableObject {
     @Published private(set) var operatorLookupRunning = false
     @Published var launchAtLogin = LoginItem.isEnabled
     @Published var showWelcome = false
+    /// Sezione da mostrare alla prossima apertura della finestra (es. dal pannello della barra dei menu).
+    @Published var requestedSection: MainSection?
 
     let extensionManager = ExtensionManager()
     let network = NetworkMonitor()
     let notifier = Notifier()
     let updater = Updater()
+    let speedTester = SpeedTester()
 
     private let client = FilterClient()
     private let log = Logger(subsystem: "DataLeash", category: "model")
@@ -49,10 +59,15 @@ final class AppModel: ObservableObject {
     private var lookupGeneration = 0
     private let dataDir: URL
 
-    private init() {
+    nonisolated static let supportDirectory: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        dataDir = base.appendingPathComponent("DataLeash", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        let dir = base.appendingPathComponent("DataLeash", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }()
+
+    private init() {
+        dataDir = Self.supportDirectory
     }
 
     // MARK: - Avvio
@@ -174,12 +189,13 @@ final class AppModel: ObservableObject {
         periodicOperatorCheck()
     }
 
-    private var disconnectedSince: Date?
+    @Published private(set) var disconnectedSince: Date?
 
     private func handle(_ report: FilterReport?) {
         guard let report else {
             if filterConnected { log.notice("Connessione XPC persa") }
             filterConnected = false
+            recordRates([:])
             // Estensione attiva ma servizio XPC irraggiungibile: riavvia il filtro.
             let since = disconnectedSince ?? Date()
             disconnectedSince = since
@@ -198,6 +214,7 @@ final class AppModel: ObservableObject {
         }
         openFlows = report.openFlows
         lastReportAt = Date()
+        recordRates(report.apps.mapValues { $0.counter })
         guard !report.isEmpty else { return }
 
         let now = Date()
@@ -222,6 +239,37 @@ final class AppModel: ObservableObject {
         }
         checkLimits()
         scheduleSave()
+    }
+
+    // MARK: - Velocità
+
+    private func recordRates(_ counters: [String: ByteCounter]) {
+        let now = Date()
+        let dt = lastRateSampleAt.map { now.timeIntervalSince($0) } ?? 2
+        lastRateSampleAt = now
+        guard dt > 0.2 else { return }
+        let inBytes = counters.values.reduce(Int64(0)) { $0 + $1.bytesIn }
+        let outBytes = counters.values.reduce(Int64(0)) { $0 + $1.bytesOut }
+        // Media mobile: i report del sistema arrivano a scatti.
+        let a = 0.6
+        rateIn = a * Double(inBytes) / dt + (1 - a) * rateIn
+        rateOut = a * Double(outBytes) / dt + (1 - a) * rateOut
+        if rateIn < 50 { rateIn = 0 }
+        if rateOut < 50 { rateOut = 0 }
+
+        var rates: [String: Double] = [:]
+        for key in Set(appRates.keys).union(counters.keys) {
+            let current = Double(counters[key]?.total ?? 0) / dt
+            let value = a * current + (1 - a) * (appRates[key] ?? 0)
+            if value >= 100 { rates[key] = value }
+        }
+        appRates = rates
+
+        if rateIn > 0 || rateOut > 0 {
+            log.debug("Velocità ↓\(Int(self.rateIn), privacy: .public) ↑\(Int(self.rateOut), privacy: .public) B/s")
+        }
+        rateHistory.append(RateSample(date: now, bytesIn: rateIn, bytesOut: rateOut))
+        if rateHistory.count > 60 { rateHistory.removeFirst(rateHistory.count - 60) }
     }
 
     // MARK: - Stato verso l'estensione
@@ -438,7 +486,7 @@ final class AppModel: ObservableObject {
         case .today: return todayTotal.total
         case .plan: return planTotal.total
         case .operatorPeriod: return currentOperator.map { operatorPeriodTotal($0).total }
-        case .none: return nil
+        case .none, .speed: return nil
         }
     }
 
