@@ -6,10 +6,11 @@ struct WelcomeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 14) {
-                PowerButton(active: true, size: 52) {}
-                    .allowsHitTesting(false)
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(width: 64, height: 64)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Benvenuto in DataLeash").font(.title.bold())
+                    Text("Ti diamo il benvenuto in DataLeash").font(.title2.weight(.semibold))
                     Text("Tieni al guinzaglio i dati quando sei in hotspot: solo le app che scegli possono usare la rete.")
                         .foregroundStyle(.secondary)
                 }

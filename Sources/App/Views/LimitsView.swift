@@ -12,7 +12,7 @@ struct LimitsView: View {
                 if model.limitBlocking || model.limitOverrideActive {
                     HStack {
                         Image(systemName: model.limitBlocking ? "hand.raised.fill" : "lock.open")
-                            .foregroundStyle(model.limitBlocking ? Theme.blocked : .orange)
+                            .foregroundStyle(model.limitBlocking ? Theme.blocked : Theme.warning)
                         Text(model.limitBlocking
                              ? "Un limite è stato superato: tutte le app sono bloccate."
                              : "Blocco per limite sospeso fino a domani.")
@@ -27,12 +27,15 @@ struct LimitsView: View {
                         }
                     }
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 10).fill((model.limitBlocking ? Theme.blocked : Color.orange).opacity(0.12)))
+                    .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill((model.limitBlocking ? Theme.blocked : Theme.warning).opacity(0.10)))
                 }
 
                 Toggle("Conta solo i dati usati con DataLeash accesa", isOn: $model.settings.limitsOnlyWhenActive)
                     .onChange(of: model.settings.limitsOnlyWhenActive) { _ in model.checkLimits() }
 
+                if model.settings.limits.isEmpty {
+                    Text("Nessun limite impostato.").foregroundStyle(.secondary)
+                }
                 ForEach($model.settings.limits) { $limit in
                     LimitEditor(limit: $limit) {
                         model.settings.limits.removeAll { $0.id == limit.id }
@@ -97,14 +100,13 @@ struct LimitEditor: View {
                 }
                 HStack {
                     ProgressView(value: min(progress, 1))
-                        .tint(progress >= 1 ? Theme.blocked : (progress * 100 >= Double(limit.warnPercent) ? .orange : Theme.brand))
+                        .tint(progress >= 1 ? Theme.blocked : (progress * 100 >= Double(limit.warnPercent) ? Theme.warning : Theme.brand))
                     Text("\(Bytes.format(used)) su \(Bytes.format(limit.bytes))")
                         .font(.caption)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(6)
         }
         .onAppear(perform: syncText)
         .onChange(of: amountText) { _ in apply() }

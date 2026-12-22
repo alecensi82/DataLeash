@@ -64,7 +64,6 @@ struct OperatorsView: View {
                 }
                 .disabled(model.operatorLookupRunning || !model.settings.operatorLookup)
             }
-            .padding(6)
         } label: {
             Text("Connessione attuale")
         }
@@ -94,18 +93,19 @@ struct OperatorsView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 320)
-            HStack(spacing: 12) {
+            .fixedSize()
+            HStack(alignment: .top, spacing: 12) {
                 StatCard(title: "Traffico complessivo", value: Bytes.format(all.total),
                          subtitle: "↓ \(Bytes.short(all.bytesIn))  ↑ \(Bytes.short(all.bytesOut))",
-                         symbol: "sum")
+                         symbol: "sum", tint: .secondary)
                 StatCard(title: "Su reti mobili (SIM)", value: Bytes.format(mobile.total),
                          subtitle: "Operatori usati in hotspot o segnati come mobili",
-                         symbol: "antenna.radiowaves.left.and.right", tint: Theme.upload)
+                         symbol: "antenna.radiowaves.left.and.right", tint: .secondary)
                 StatCard(title: "Operatori usati", value: "\(perOperator.keys.filter { $0 != NetOperator.unknownID }.count)",
                          subtitle: perOperator[NetOperator.unknownID].map { "Non riconosciuto: \(Bytes.short($0.total))" } ?? "Tutto il traffico è attribuito",
-                         symbol: "building.2", tint: Theme.download)
+                         symbol: "building.2", tint: .secondary)
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -142,7 +142,7 @@ struct OperatorCard: View {
                             .font(.caption)
                             .foregroundStyle(Theme.brand)
                     } else {
-                        Text("Ultimo uso \(op.lastSeen, style: .relative) fa")
+                        Text("Usato \(When.ago(op.lastSeen))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -193,7 +193,7 @@ struct OperatorCard: View {
                     if op.limitBytes > 0 {
                         let progress = Double(periodTotal.total) / Double(op.limitBytes)
                         ProgressView(value: min(progress, 1))
-                            .tint(progress >= 1 ? Theme.blocked : (progress > 0.8 ? .orange : Theme.brand))
+                            .tint(progress >= 1 ? Theme.blocked : (progress > 0.8 ? Theme.warning : Theme.brand))
                             .frame(width: 140)
                         Text("\(Int(progress * 100))% · restano \(Bytes.short(max(op.limitBytes - periodTotal.total, 0)))")
                             .font(.caption)
@@ -208,7 +208,6 @@ struct OperatorCard: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(6)
         }
         .onAppear {
             name = op.customName

@@ -78,6 +78,8 @@ struct FilterState: Codable, Equatable {
 struct AppReport: Codable, Equatable {
     var key: String
     var name: String
+    /// Percorso reale più recente (la chiave può contenere "*").
+    var path: String?
     var counter = ByteCounter()
     var blockedFlows = 0
     var lastBlocked: Date?
@@ -91,14 +93,14 @@ struct FilterReport: Codable {
 
     var isEmpty: Bool { apps.isEmpty }
 
-    mutating func addBytes(key: String, name: String, inBytes: Int64, outBytes: Int64, active: Bool) {
-        var entry = apps[key] ?? AppReport(key: key, name: name)
+    mutating func addBytes(key: String, name: String, path: String?, inBytes: Int64, outBytes: Int64, active: Bool) {
+        var entry = apps[key] ?? AppReport(key: key, name: name, path: path)
         entry.counter.add(inBytes: inBytes, outBytes: outBytes, active: active)
         apps[key] = entry
     }
 
-    mutating func addBlocked(key: String, name: String, at date: Date) {
-        var entry = apps[key] ?? AppReport(key: key, name: name)
+    mutating func addBlocked(key: String, name: String, path: String?, at date: Date) {
+        var entry = apps[key] ?? AppReport(key: key, name: name, path: path)
         entry.blockedFlows += 1
         entry.lastBlocked = date
         apps[key] = entry

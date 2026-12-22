@@ -8,6 +8,7 @@ import os
 struct AppIdentity: Hashable {
     let key: String
     let name: String
+    var path: String?
 
     static let unknown = AppIdentity(key: DLConstants.unknownAppKey, name: "Sconosciuto")
 }
@@ -106,9 +107,9 @@ final class AppIdentityResolver {
         if let index = components.firstIndex(where: { $0.hasSuffix(".app") }) {
             let appPath = NSString.path(withComponents: Array(components[0...index]))
             let name = (components[index] as NSString).deletingPathExtension
-            return AppIdentity(key: appPath, name: name)
+            return AppIdentity(key: AppKey.canonical(appPath), name: name, path: appPath)
         }
-        return AppIdentity(key: path, name: (path as NSString).lastPathComponent)
+        return AppIdentity(key: AppKey.canonical(path), name: AppKey.fallbackName(path), path: path)
     }
 
     static func friendlyName(fromSigningID id: String) -> String {

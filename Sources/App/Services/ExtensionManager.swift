@@ -56,6 +56,10 @@ final class ExtensionManager: NSObject, ObservableObject, OSSystemExtensionReque
 
     var isReady: Bool { status == .active && filterEnabled }
 
+    #if SNAPSHOT
+    func markReadyForSnapshot() { status = .active; filterEnabled = true }
+    #endif
+
     func refresh() {
         refreshFilter()
         let request = OSSystemExtensionRequest.propertiesRequest(forExtensionWithIdentifier: filterBundleID, queue: .main)

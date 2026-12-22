@@ -100,7 +100,7 @@ final class FilterEngine {
 
     func recordBlocked(_ app: AppIdentity) {
         lock.locked {
-            pending.addBlocked(key: app.key, name: app.name, at: Date())
+            pending.addBlocked(key: app.key, name: app.name, path: app.path, at: Date())
             dirty = true
         }
     }
@@ -109,7 +109,7 @@ final class FilterEngine {
     func addBytes(flow id: UUID, inBytes: Int64, outBytes: Int64) {
         lock.locked {
             guard var info = flows[id] else { return }
-            pending.addBytes(key: info.app.key, name: info.app.name, inBytes: inBytes, outBytes: outBytes, active: state.active)
+            pending.addBytes(key: info.app.key, name: info.app.name, path: info.app.path, inBytes: inBytes, outBytes: outBytes, active: state.active)
             info.touched = Date()
             flows[id] = info
             dirty = true
@@ -126,7 +126,7 @@ final class FilterEngine {
             info.lastOut = totalOut
             info.touched = Date()
             if deltaIn > 0 || deltaOut > 0 {
-                pending.addBytes(key: info.app.key, name: info.app.name, inBytes: deltaIn, outBytes: deltaOut, active: state.active)
+                pending.addBytes(key: info.app.key, name: info.app.name, path: info.app.path, inBytes: deltaIn, outBytes: deltaOut, active: state.active)
                 dirty = true
             }
             if closed {

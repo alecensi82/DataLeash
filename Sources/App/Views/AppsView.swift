@@ -4,6 +4,7 @@ struct AppsView: View {
     @EnvironmentObject var model: AppModel
     @State private var search = ""
     @State private var filter: Filter = .all
+    @State private var sortOrder = [KeyPathComparator(\Row.today, order: .reverse), KeyPathComparator(\Row.month, order: .reverse)]
 
     enum Filter: String, CaseIterable, Identifiable {
         case all, allowed, blocked
@@ -12,122 +13,110 @@ struct AppsView: View {
             switch self {
             case .all: return "Tutte"
             case .allowed: return "Consentite"
-            case .blocked: return "Bloccate"
+            case .blocked: return "Non consentite"
             }
         }
     }
 
-    private var apps: [KnownApp] {
-        model.sortedApps()
+    struct Row: Identifiable {
+        let app: KnownApp
+        let today: Int64
+        let month: Int64
+        let blocked: Date
+        var id: String { app.key }
+        var name: String { app.name }
+    }
+
+    private var rows: [Row] {
+        let today = model.todayTotals
+        let month = model.totals(for: .month30)
+        return model.sortedApps()
             .filter { search.isEmpty || $0.name.localizedCaseInsensitiveContains(search) || $0.key.localizedCaseInsensitiveContains(search) }
             .filter { app in
                 switch filter {
                 case .all: return true
-                case .allowed: return model.isAllowed(app.key)
-                case .blocked: return !model.isAllowed(app.key)
+                case .allowed: return model.rule(for: app.key) != .blocked
+                case .blocked: return model.rule(for: app.key) == .blocked
                 }
             }
+            .map { Row(app: $0, today: today[$0.key]?.total ?? 0, month: month[$0.key]?.total ?? 0, blocked: $0.lastBlocked ?? .distantPast) }
+            .sorted(using: sortOrder)
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "App",
-                              subtitle: "Con DataLeash attiva, solo le app consentite nel profilo «\(model.currentProfile?.name ?? "")» possono usare la rete. Gli helper sono raggruppati con la loro app.")
-                HStack {
-                    Picker("", selection: $filter) {
-                        ForEach(Filter.allCases) { Text($0.label).tag($0) }
+        let rows = rows
+        VStack(alignment: .leading, spacing: 16) {
+            SectionHeader(title: "App",
+                          subtitle: "Quando DataLeash è accesa, usano la rete solo le app consentite nel profilo «\(model.currentProfile?.name ?? "")».")
+            HStack(spacing: 14) {
+                Picker("Mostra", selection: $filter) {
+                    ForEach(Filter.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                Toggle("Servizi di sistema", isOn: $model.settings.showSystemProcesses)
+                    .toggleStyle(.checkbox)
+                Spacer()
+                TextField("Cerca app", text: $search)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 200)
+            }
+            Table(rows, sortOrder: $sortOrder) {
+                TableColumn("App", value: \.name) { row in
+                    HStack(spacing: 10) {
+                        AppIconView(key: row.app.key, size: 24)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(row.app.name).lineLimit(1)
+                            AppStatusText(app: row.app).font(.caption).monospacedDigit().lineLimit(1)
+                        }
                     }
-                    .pickerStyle(.segmented)
-                    .frame(width: 280)
-                    Toggle("Processi di sistema", isOn: $model.settings.showSystemProcesses)
-                        .toggleStyle(.checkbox)
-                    Spacer()
-                    TextField("Cerca", text: $search)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 200)
+                    .frame(height: 32)
+                    .help(AppCatalog.shared.path(for: row.app.key) ?? row.app.key)
                 }
-            }
-            .padding([.horizontal, .top], 24)
-            .padding(.bottom, 12)
-
-            HStack {
-                Text("App").frame(maxWidth: .infinity, alignment: .leading)
-                Text("Oggi").frame(width: 80, alignment: .trailing)
-                Text("30 giorni").frame(width: 80, alignment: .trailing)
-                Text("Ultimo blocco").frame(width: 110, alignment: .trailing)
-                Text("Stato").frame(width: 130, alignment: .trailing)
-            }
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 34)
-            .padding(.bottom, 4)
-
-            List {
-                ForEach(apps) { app in
-                    AppTableRow(app: app)
+                .width(min: 200, ideal: 300)
+                TableColumn("Oggi", value: \.today) { row in amount(row.today) }
+                    .width(min: 70, ideal: 85)
+                TableColumn("30 giorni", value: \.month) { row in amount(row.month) }
+                    .width(min: 70, ideal: 85)
+                TableColumn("Ultimo blocco", value: \.blocked) { row in
+                    Text(row.app.lastBlocked.map(When.ago) ?? "—").foregroundStyle(.secondary).lineLimit(1)
                 }
+                .width(min: 90, ideal: 120)
+                TableColumn("Consenti") { row in
+                    HStack(spacing: 6) {
+                        RuleSwitch(key: row.app.key, name: row.app.name)
+                        Menu {
+                            TemporaryAllowMenu(key: row.app.key)
+                            Divider()
+                            Button("Rimuovi dall'elenco") { model.forgetApp(row.app.key) }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                        }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .frame(width: 22)
+                        .accessibilityLabel("Altre opzioni per \(row.app.name)")
+                    }
+                }
+                .width(74)
             }
-            .listStyle(.inset(alternatesRowBackgrounds: true))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.hairline))
             .overlay {
-                if apps.isEmpty {
+                if rows.isEmpty {
                     Text(model.knownApps.isEmpty ? "Le app compariranno qui appena usano la rete." : "Nessuna app corrisponde.")
                         .foregroundStyle(.secondary)
                 }
             }
         }
+        .padding(24)
     }
-}
 
-struct AppTableRow: View {
-    @EnvironmentObject var model: AppModel
-    let app: KnownApp
-
-    var body: some View {
-        HStack {
-            HStack(spacing: 10) {
-                AppIconView(key: app.key, size: 24)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(app.name).lineLimit(1)
-                    Text(app.key)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(Bytes.short(model.todayTotals[app.key]?.total ?? 0))
-                .frame(width: 80, alignment: .trailing)
-            Text(Bytes.short(model.totals(for: .month30)[app.key]?.total ?? 0))
-                .frame(width: 80, alignment: .trailing)
-            Group {
-                if let d = app.lastBlocked {
-                    Text(d, style: .relative)
-                } else {
-                    Text("—")
-                }
-            }
-            .frame(width: 110, alignment: .trailing)
-            .foregroundStyle(.secondary)
-            HStack(spacing: 4) {
-                RuleBadge(key: app.key)
-                Menu {
-                    TemporaryAllowMenu(key: app.key)
-                    Divider()
-                    Button("Dimentica questa app") { model.forgetApp(app.key) }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-            }
-            .frame(width: 130, alignment: .trailing)
-        }
-        .font(.callout)
-        .monospacedDigit()
-        .padding(.vertical, 2)
-        .contextMenu { TemporaryAllowMenu(key: app.key) }
+    private func amount(_ v: Int64) -> some View {
+        Text(v > 0 ? Bytes.short(v) : "—")
+            .monospacedDigit()
+            .foregroundStyle(v > 0 ? .primary : .tertiary)
+            .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }

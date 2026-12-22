@@ -6,8 +6,8 @@ struct AutomationView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                SectionHeader(title: "Attivazione automatica",
-                              subtitle: "DataLeash si accende da sola quando ti colleghi a una rete che consuma il piano dati.")
+                SectionHeader(title: "Automazione",
+                              subtitle: "DataLeash si accende da sola quando ti colleghi alle reti che scegli, per esempio l'hotspot del telefono.")
 
                 GroupBox {
                     HStack(spacing: 18) {
@@ -17,20 +17,19 @@ struct AutomationView: View {
                         status("Dati ridotti", model.network.isConstrained ? "Sì" : "No", "tortoise")
                         Spacer()
                     }
-                    .padding(6)
-                } label: {
+                        } label: {
                     Text("Rete attuale")
                 }
 
                 if model.settings.rules.contains(where: { $0.condition == .ssid }) && !model.network.locationAuthorized {
                     HStack {
-                        Image(systemName: "location.slash").foregroundStyle(.orange)
+                        Image(systemName: "location.slash").foregroundStyle(Theme.warning)
                         Text("Per leggere il nome della rete Wi-Fi macOS richiede il permesso di localizzazione.")
                         Spacer()
                         Button("Concedi permesso") { model.network.requestLocationPermission() }
                     }
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Color.orange.opacity(0.12)))
+                    .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.warning.opacity(0.10)))
                 }
 
                 ForEach($model.settings.rules) { $rule in
@@ -111,7 +110,6 @@ struct RuleEditor: View {
                 }
                 .frame(maxWidth: 320)
             }
-            .padding(6)
         }
     }
 }

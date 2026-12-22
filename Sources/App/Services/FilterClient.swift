@@ -34,6 +34,7 @@ final class FilterClient {
     }
 
     private func proxy(onError: @escaping (Error) -> Void) -> FilterXPCProtocol? {
+        guard !machServiceName.isEmpty else { return nil }
         if connection == nil { connection = makeConnection() }
         return connection?.remoteObjectProxyWithErrorHandler { error in
             DispatchQueue.main.async { onError(error) }

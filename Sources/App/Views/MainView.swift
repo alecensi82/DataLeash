@@ -13,11 +13,17 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .stats: return "Statistiche"
         case .operators: return "Operatori"
         case .profiles: return "Profili"
-        case .automation: return "Attivazione automatica"
+        case .automation: return "Automazione"
         case .limits: return "Limiti"
         case .settings: return "Impostazioni"
         }
     }
+
+    static let groups: [(String, [MainSection])] = [
+        ("Monitoraggio", [.overview, .apps, .stats, .speed, .operators]),
+        ("Controllo", [.profiles, .automation, .limits]),
+        ("DataLeash", [.settings]),
+    ]
 
     var symbol: String {
         switch self {
@@ -41,8 +47,12 @@ struct MainView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(MainSection.allCases, selection: $section) { s in
-                Label(s.title, systemImage: s.symbol).tag(s)
+            List(selection: $section) {
+                ForEach(MainSection.groups, id: \.0) { title, items in
+                    Section(title) {
+                        ForEach(items) { s in Label(s.title, systemImage: s.symbol).tag(s) }
+                    }
+                }
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210)
             .safeAreaInset(edge: .bottom) { sidebarFooter }
@@ -61,16 +71,18 @@ struct MainView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .groupBoxStyle(CardGroupBoxStyle())
+            .background(Theme.canvas)
         }
         .navigationTitle("DataLeash")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Toggle(isOn: Binding(get: { model.isActive }, set: { model.setActive($0) })) {
-                    Text(model.isActive ? "Attiva" : "Spenta")
+                    Text(model.isActive ? "Accesa" : "Spenta")
                 }
                 .toggleStyle(.switch)
-                .tint(Theme.brand)
-                .help("Interruttore generale")
+                .tint(Theme.allowed)
+                .help("Accendi o spegni DataLeash")
             }
         }
         .sheet(isPresented: $model.showWelcome) {
@@ -94,9 +106,9 @@ struct MainView: View {
     private var sidebarFooter: some View {
         HStack(spacing: 8) {
             Circle()
-                .fill(model.health == .ok ? (model.isActive ? Theme.brand : Theme.allowed) : .orange)
+                .fill(model.health == .ok ? (model.isActive ? Theme.allowed : Color.secondary) : Theme.warning)
                 .frame(width: 8, height: 8)
-            Text(model.health == .ok ? (model.isActive ? "Filtro attivo" : "Solo conteggio") : "Filtro da configurare")
+            Text(model.health == .ok ? (model.isActive ? "Accesa: filtro attivo" : "Spenta: conta soltanto") : "Filtro da configurare")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()

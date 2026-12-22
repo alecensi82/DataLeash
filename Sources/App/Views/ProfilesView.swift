@@ -16,17 +16,18 @@ struct ProfilesView: View {
                             if p.id == model.settings.currentProfileID {
                                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.brand)
                             }
-                            Text("\(p.allowed.count)").foregroundStyle(.secondary).monospacedDigit()
+                            Text("\(p.allowed.count) app").font(.caption).foregroundStyle(.secondary).monospacedDigit()
                         }
                         .tag(p.id)
                     }
                 }
                 Divider()
                 HStack(spacing: 2) {
-                    Button { selection = model.addProfile() } label: { Image(systemName: "plus") }
+                    Button { selection = model.addProfile() } label: { Image(systemName: "plus") }.help("Nuovo profilo")
                     Button {
                         if let s = selection { model.deleteProfile(s); selection = model.settings.profiles.first?.id }
                     } label: { Image(systemName: "minus") }
+                        .help("Elimina profilo")
                         .disabled(model.settings.profiles.count <= 1 || selection == nil)
                     Button {
                         if let p = model.profile(id: selection) { selection = model.addProfile(name: p.name + " (copia)", copying: p) }
@@ -55,7 +56,7 @@ struct ProfilesView: View {
 
     private func editor(_ profile: Profile) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeader(title: "Profili", subtitle: "Ogni profilo è un elenco di app consentite quando DataLeash è attiva.")
+            SectionHeader(title: "Profili", subtitle: "Ogni profilo ha il suo elenco di app consentite quando DataLeash è accesa.")
             HStack {
                 TextField("Nome", text: Binding(
                     get: { model.profile(id: profile.id)?.name ?? "" },
@@ -85,7 +86,9 @@ struct ProfilesView: View {
                     .toggleStyle(.checkbox)
                 }
             }
-            .listStyle(.inset(alternatesRowBackgrounds: true))
+            .listStyle(.inset)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.hairline))
         }
         .padding(24)
     }

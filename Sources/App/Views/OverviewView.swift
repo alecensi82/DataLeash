@@ -10,6 +10,12 @@ struct OverviewView: View {
                 hero
                 HealthBanner()
                 cards
+                if model.isActive && model.currentProfile?.allowed.isEmpty == true {
+                    Notice(symbol: "info.circle.fill", tint: Theme.brand, title: "Nessuna app è consentita",
+                           detail: "Con questo profilo la rete è bloccata per tutte le app.") {
+                        Button("Scegli le app") { section = .apps }
+                    }
+                }
                 HStack(alignment: .top, spacing: 16) {
                     topApps
                     VStack(spacing: 16) {
@@ -26,13 +32,13 @@ struct OverviewView: View {
 
     private var hero: some View {
         HStack(spacing: 18) {
-            PowerButton(active: model.isActive, size: 64) { model.toggleActive() }
+            PowerButton(active: model.isActive, size: 56) { model.toggleActive() }
             VStack(alignment: .leading, spacing: 4) {
-                Text(model.isActive ? "DataLeash è attiva" : "DataLeash è spenta")
-                    .font(.title.bold())
+                Text(model.isActive ? "DataLeash è accesa" : "DataLeash è spenta")
+                    .font(.title2.weight(.semibold))
                 Text(model.isActive
                      ? "Solo le app consentite nel profilo «\(model.currentProfile?.name ?? "")» possono usare la rete."
-                     : "Tutte le app possono usare la rete. DataLeash continua a contare i dati.")
+                     : "Nessuna app è bloccata. I consumi vengono comunque registrati.")
                     .foregroundStyle(.secondary)
                 if let rule = model.settings.autoActivatedByRule.flatMap({ id in model.settings.rules.first { $0.id == id } }) {
                     Label("Attivata in automatico: \(rule.condition.label)", systemImage: "wand.and.stars")
@@ -42,11 +48,7 @@ struct OverviewView: View {
             }
             Spacer()
         }
-        .padding(20)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(model.isActive ? Theme.brand.opacity(0.10) : Color(nsColor: .controlBackgroundColor))
-        )
+        .card(padding: 18)
     }
 
     // MARK: - Schede
@@ -54,15 +56,15 @@ struct OverviewView: View {
     private var cards: some View {
         let plan = model.planTotal
         let fmt = DateFormatter.localizedString(from: model.billingPeriodStart(), dateStyle: .medium, timeStyle: .none)
-        return HStack(spacing: 12) {
+        return HStack(alignment: .top, spacing: 12) {
             StatCard(title: "Sessione",
                      value: model.session.start == nil ? "—" : Bytes.format(model.session.total.total),
-                     subtitle: model.session.start.map { "Dal \(DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .short))" } ?? "Attiva DataLeash per iniziare",
-                     symbol: "timer")
+                     subtitle: model.session.start.map { "Dal \(DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .short))" } ?? "Parte quando accendi DataLeash",
+                     symbol: "timer", tint: .secondary)
             StatCard(title: "Oggi",
                      value: Bytes.format(model.todayTotal.total),
                      subtitle: "↓ \(Bytes.short(model.todayTotal.bytesIn))  ↑ \(Bytes.short(model.todayTotal.bytesOut))",
-                     symbol: "sun.max", tint: Theme.download)
+                     symbol: "calendar", tint: .secondary)
             StatCard(title: "Operatore attuale",
                      value: model.currentOperator?.displayName ?? (model.operatorLookupRunning ? "Rilevamento…" : "—"),
                      subtitle: model.currentOperator.map { op in
@@ -70,17 +72,18 @@ struct OverviewView: View {
                         return "Oggi \(Bytes.short(model.operatorTotal(op.id, period: .today).total)) · \(op.planEnabled ? "periodo" : "mese") \(Bytes.short(p))" + (op.limitBytes > 0 ? " su \(Bytes.short(op.limitBytes))" : "")
                      } ?? "Sezione Operatori",
                      symbol: model.currentOperator?.symbol ?? "antenna.radiowaves.left.and.right",
-                     tint: Theme.allowed,
+                     tint: .secondary,
                      progress: model.currentOperator.flatMap { op in op.limitBytes > 0 ? Double(model.operatorPeriodTotal(op).total) / Double(op.limitBytes) : nil })
             StatCard(title: model.settings.planEnabled ? "Piano dati" : "Questo mese",
                      value: Bytes.format(plan.total),
                      subtitle: model.settings.limitBytes > 0
                         ? "su \(Bytes.format(model.settings.limitBytes)) · dal \(fmt)"
-                        : "Dal \(fmt) · nessun limite impostato",
+                        : "Dal \(fmt) · nessun limite",
                      symbol: "simcard",
-                     tint: Theme.upload,
+                     tint: .secondary,
                      progress: model.settings.limitBytes > 0 ? Double(plan.total) / Double(model.settings.limitBytes) : nil)
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: - App più attive
@@ -107,17 +110,16 @@ struct OverviewView: View {
                             }
                             .font(.callout)
                             GeometryReader { geo in
-                                Capsule().fill(Theme.brand.opacity(0.75))
+                                Capsule().fill(Theme.brand)
                                     .frame(width: max(3, geo.size.width * CGFloat(Double(counter.total) / Double(max(maxValue, 1)))))
                             }
-                            .frame(height: 5)
+                            .frame(height: 4)
                         }
                     }
                 }
                 Button("Tutte le statistiche") { section = .stats }
                     .buttonStyle(.link)
             }
-            .padding(6)
         } label: {
             Label("App che consumano di più oggi", systemImage: "flame")
         }
@@ -130,13 +132,22 @@ struct OverviewView: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 8) {
                 row("Connessione", model.network.isConnected ? model.network.interfaceLabel : "Nessuna")
-                row("Wi-Fi", model.network.ssid ?? (model.network.locationAuthorized ? "—" : "Serve il permesso di localizzazione"))
-                row("Rete a consumo / hotspot", model.network.isExpensive ? "Sì" : "No")
+                if model.network.ssid != nil || model.network.locationAuthorized {
+                    row("Wi-Fi", model.network.ssid ?? "—")
+                } else {
+                    HStack {
+                        Text("Wi-Fi").foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Mostra il nome…") { model.network.requestLocationPermission() }
+                            .buttonStyle(.link)
+                            .help("macOS richiede il permesso di localizzazione per leggere il nome della rete.")
+                    }
+                }
+                row("Rete a consumo", model.network.isExpensive ? "Sì" : "No")
                 row("Modalità dati ridotti", model.network.isConstrained ? "Sì" : "No")
                 row("Connessioni aperte", "\(model.openFlows)")
             }
             .font(.callout)
-            .padding(6)
         } label: {
             Label("Rete", systemImage: "network")
         }
@@ -169,14 +180,13 @@ struct OverviewView: View {
                         Text(app.name).lineLimit(1)
                         Spacer()
                         if let d = app.lastBlocked {
-                            Text(d, style: .relative).foregroundStyle(.secondary).font(.caption)
+                            Text(When.ago(d)).foregroundStyle(.secondary).font(.caption)
                         }
                     }
                     .font(.callout)
                     .contextMenu { TemporaryAllowMenu(key: app.key) }
                 }
             }
-            .padding(6)
         } label: {
             Label("Bloccate di recente", systemImage: "hand.raised")
         }

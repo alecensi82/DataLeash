@@ -37,6 +37,8 @@ struct StatsView: View {
     }
 
     var body: some View {
+        let points = chartPoints
+        let unit = (points.map(\.megabytes).max() ?? 0) >= 1_000 ? "GB" : "MB"
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .firstTextBaseline) {
@@ -69,22 +71,22 @@ struct StatsView: View {
                     .frame(width: 200)
                 }
 
-                HStack(spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
                     StatCard(title: "Scaricati", value: Bytes.format(grandTotal.bytesIn), symbol: "arrow.down.circle", tint: Theme.download)
                     StatCard(title: "Inviati", value: Bytes.format(grandTotal.bytesOut), symbol: "arrow.up.circle", tint: Theme.upload)
                     StatCard(title: "Totale", value: Bytes.format(grandTotal.total),
                              subtitle: "Accesa \(Bytes.short(model.totals(for: period, operatorID: operatorID).values.reduce(ByteCounter(), +).on)) · spenta \(Bytes.short(model.totals(for: period, operatorID: operatorID).values.reduce(ByteCounter(), +).off))",
-                             symbol: "sum")
+                             symbol: "sum", tint: .secondary)
                 }
 
                 GroupBox {
-                    Chart(chartPoints) { point in
+                    Chart(points) { point in
                         BarMark(x: .value("Giorno", point.date, unit: .day),
-                                y: .value("MB", point.megabytes))
+                                y: .value(unit, point.megabytes / (unit == "GB" ? 1_000 : 1)))
                             .foregroundStyle(by: .value("Direzione", point.direction))
                     }
                     .chartForegroundStyleScale(["Scaricati": Theme.download, "Inviati": Theme.upload])
-                    .chartYAxisLabel("MB")
+                    .chartYAxisLabel(unit)
                     .frame(height: 220)
                     .padding(8)
                 } label: {
@@ -128,7 +130,6 @@ struct StatsView: View {
                             Divider()
                         }
                     }
-                    .padding(.horizontal, 6)
                 } label: {
                     Text("Per app")
                 }
@@ -139,7 +140,7 @@ struct StatsView: View {
 
     private var subtitle: String {
         let (s, e) = model.dateRange(for: period)
-        if period == .session && model.session.start == nil { return "Nessuna sessione: attiva DataLeash per iniziarne una." }
+        if period == .session && model.session.start == nil { return "Nessuna sessione: accendi DataLeash per iniziarne una." }
         let df = DateFormatter()
         df.dateStyle = .medium
         df.timeStyle = period == .session ? .short : .none

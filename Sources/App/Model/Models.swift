@@ -140,6 +140,8 @@ struct KnownApp: Codable, Identifiable, Hashable {
     var lastSeen = Date()
     var lastBlocked: Date?
     var blockedCount = 0
+    /// Percorso reale più recente: serve per icona, nome e "Mostra nel Finder".
+    var path: String?
 
     var id: String { key }
     var isBundle: Bool { key.hasSuffix(".app") }
@@ -242,6 +244,16 @@ struct UsageStore: Codable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         days = try c.decodeIfPresent([String: [String: ByteCounter]].self, forKey: .days) ?? [:]
         byOperator = try c.decodeIfPresent([String: [String: [String: ByteCounter]]].self, forKey: .byOperator) ?? [:]
+    }
+
+    /// Riscrive le chiavi delle app sommando i contatori di quelle che coincidono.
+    mutating func remapApps(_ map: (String) -> String) {
+        days = days.mapValues { Self.remap($0, map) }
+        byOperator = byOperator.mapValues { $0.mapValues { Self.remap($0, map) } }
+    }
+
+    static func remap(_ apps: [String: ByteCounter], _ map: (String) -> String) -> [String: ByteCounter] {
+        Dictionary(apps.map { (map($0.key), $0.value) }, uniquingKeysWith: +)
     }
 
     static let dayFormatter: DateFormatter = {

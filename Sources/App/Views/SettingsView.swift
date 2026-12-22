@@ -7,6 +7,13 @@ struct SettingsView: View {
     @State private var confirmUninstall = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: "Impostazioni", subtitle: nil).padding([.horizontal, .top], 24)
+            form
+        }
+    }
+
+    private var form: some View {
         Form {
             Section("Generale") {
                 Toggle("Avvia DataLeash al login", isOn: Binding(
@@ -100,6 +107,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
         .onAppear {
             planText = model.settings.planBytes > 0 ? formatGB(model.settings.planBytes) : ""
             model.launchAtLogin = LoginItem.isEnabled

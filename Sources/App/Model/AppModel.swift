@@ -58,6 +58,8 @@ final class AppModel: ObservableObject {
     private var pendingSince: Date?
     private var lookupGeneration = 0
     private let dataDir: URL
+    /// Altre chiavi della stessa app (stessa firma, cartella diversa) -> chiave principale.
+    private var aliases: [String: String] = [:]
 
     nonisolated static let supportDirectory: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -113,6 +115,28 @@ final class AppModel: ObservableObject {
 
     private func url(_ name: String) -> URL { dataDir.appendingPathComponent(name) }
 
+    #if SNAPSHOT
+    /// Solo per le immagini di controllo dell'interfaccia: carica i dati senza avviare filtro e notifiche.
+    func loadForSnapshot(active: Bool) {
+        load()
+        filterConnected = true
+        extensionManager.markReadyForSnapshot()
+        settings.active = active
+        currentOperatorID = operatorStore.operators.keys.first
+        rateIn = 1_240_000; rateOut = 38_000
+        rateHistory = (0..<60).map { i in
+            RateSample(date: Date().addingTimeInterval(Double(i - 60) * 2), bytesIn: 900_000 + 600_000 * sin(Double(i) / 5), bytesOut: 60_000)
+        }
+        if let k = sortedApps().first?.key { appRates[k] = 1_100_000 }
+        if active {
+            let keys = sortedApps(includeSystem: false).prefix(6).map(\.key)
+            for k in keys.prefix(3) { setAllowed(k, true) }
+            if keys.count > 4 { allowTemporarily(keys[4], minutes: 15) }
+            session = SessionUsage(start: Date().addingTimeInterval(-3600), end: nil, apps: todayTotals)
+        }
+    }
+    #endif
+
     private func load() {
         loading = true
         defer { loading = false }
@@ -131,6 +155,10 @@ final class AppModel: ObservableObject {
         if let d = try? Data(contentsOf: url("operators.json")), let o = Coder.decode(OperatorStore.self, from: d) {
             operatorStore = o
         }
+        if let d = try? Data(contentsOf: url("aliases.json")), let a = Coder.decode([String: String].self, from: d) {
+            aliases = a
+        }
+        unifyApps()
         if settings.currentProfileID == nil || profile(id: settings.currentProfileID) == nil {
             settings.currentProfileID = settings.profiles.first?.id
         }
@@ -151,6 +179,7 @@ final class AppModel: ObservableObject {
             ("session.json", Coder.encode(session)),
             ("apps.json", Coder.encode(knownApps)),
             ("operators.json", Coder.encode(operatorStore)),
+            ("aliases.json", Coder.encode(aliases)),
         ]
         let dir = dataDir
         DispatchQueue.global(qos: .utility).async {
@@ -214,13 +243,18 @@ final class AppModel: ObservableObject {
         }
         openFlows = report.openFlows
         lastReportAt = Date()
-        recordRates(report.apps.mapValues { $0.counter })
+        recordRates(UsageStore.remap(report.apps.mapValues { $0.counter }) { self.primaryKey($0) })
         guard !report.isEmpty else { return }
 
         let now = Date()
-        for (key, entry) in report.apps {
-            var app = knownApps[key] ?? KnownApp(key: key, name: AppCatalog.shared.displayName(for: key, fallback: entry.name))
+        for (rawKey, entry) in report.apps {
+            let key = resolveKey(rawKey, path: entry.path)
+            var app = knownApps[key] ?? KnownApp(key: key, name: AppCatalog.shared.displayName(for: key, path: entry.path, fallback: entry.name))
             app.lastSeen = now
+            if let path = entry.path, path != app.path {
+                app.path = path
+                AppCatalog.shared.setPath(path, for: key)
+            }
             if entry.blockedFlows > 0 {
                 app.lastBlocked = entry.lastBlocked ?? now
                 app.blockedCount += entry.blockedFlows
@@ -239,6 +273,87 @@ final class AppModel: ObservableObject {
         }
         checkLimits()
         scheduleSave()
+    }
+
+    // MARK: - Identità delle app
+
+    private func primaryKey(_ raw: String) -> String {
+        let key = AppKey.canonical(raw)
+        return aliases[key] ?? key
+    }
+
+    /// Chiave principale di un'app; riconosce la stessa app installata in un'altra cartella.
+    private func resolveKey(_ raw: String, path: String?) -> String {
+        let key = primaryKey(raw)
+        guard knownApps[key] == nil, let path, key.hasSuffix(".app"), !key.hasPrefix(AppKey.simulatorPrefix) else { return key }
+        let name = AppCatalog.shared.displayName(for: key, path: path, fallback: key)
+        for other in knownApps.values where other.name == name && other.isBundle {
+            if let otherPath = other.path, AppCatalog.sameSignedApp(path, otherPath) {
+                aliases[key] = other.key
+                return other.key
+            }
+        }
+        return key
+    }
+
+    /// Unisce i doppioni già registrati (vecchie versioni, Simulatore) e aggiorna nomi e percorsi.
+    private func unifyApps() {
+        let fm = FileManager.default
+        var merged: [String: KnownApp] = [:]
+        var renames: [String: String] = [:]
+        // Prima le più recenti: decidono percorso e nome della voce unita.
+        for app in knownApps.values.sorted(by: { $0.lastSeen > $1.lastSeen }) {
+            var key = primaryKey(app.key)
+            let path = app.path ?? app.key
+            let exists = path.hasPrefix("/") && fm.fileExists(atPath: path)
+            let name = AppCatalog.shared.displayName(for: key, path: exists ? path : nil, fallback: AppKey.fallbackName(app.key))
+            if merged[key] == nil, exists, key.hasSuffix(".app"), !key.hasPrefix(AppKey.simulatorPrefix),
+               let twin = merged.values.first(where: { $0.name == name && $0.isBundle }),
+               let twinPath = twin.path, AppCatalog.sameSignedApp(path, twinPath) {
+                aliases[key] = twin.key
+                key = twin.key
+            }
+            renames[app.key] = key
+            if var m = merged[key] {
+                m.firstSeen = min(m.firstSeen, app.firstSeen)
+                m.lastBlocked = [m.lastBlocked, app.lastBlocked].compactMap { $0 }.max()
+                m.blockedCount += app.blockedCount
+                if m.path == nil, exists { m.path = path; m.name = name }
+                merged[key] = m
+            } else {
+                var m = app
+                m.key = key
+                m.name = name
+                m.path = exists ? path : nil
+                merged[key] = m
+            }
+        }
+        for app in merged.values { if let p = app.path { AppCatalog.shared.setPath(p, for: app.key) } }
+
+        let map: (String) -> String = { renames[$0] ?? self.primaryKey($0) }
+        let changed = renames.contains { $0.key != $0.value }
+        if changed { backupBeforeUnify() }
+        knownApps = merged
+        guard changed else { return }
+        usage.remapApps(map)
+        session.apps = UsageStore.remap(session.apps, map)
+        for i in settings.profiles.indices {
+            settings.profiles[i].allowed = Set(settings.profiles[i].allowed.map(map))
+        }
+        settings.tempAllowed = Dictionary(settings.tempAllowed.map { (map($0.key), $0.value) }, uniquingKeysWith: max)
+        log.notice("App unite: \(renames.count, privacy: .public) -> \(merged.count, privacy: .public)")
+        scheduleSave()
+    }
+
+    /// Copia dei dati fatta una sola volta, prima della prima unione.
+    private func backupBeforeUnify() {
+        let fm = FileManager.default
+        let dir = url("backup-prima-unione-app")
+        guard !fm.fileExists(atPath: dir.path) else { return }
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        for name in ["settings.json", "usage.json", "session.json", "apps.json", "operators.json"] {
+            try? fm.copyItem(at: url(name), to: dir.appendingPathComponent(name))
+        }
     }
 
     // MARK: - Velocità
@@ -279,6 +394,11 @@ final class AppModel: ObservableObject {
         s.active = settings.active
         s.allowed = currentProfile?.allowed ?? []
         s.tempAllowed = settings.tempAllowed.filter { $0.value > Date() }
+        // Il filtro non conosce gli alias: riceve anche le altre chiavi della stessa app.
+        for (alias, primary) in aliases {
+            if s.allowed.contains(primary) { s.allowed.insert(alias) }
+            if let until = s.tempAllowed[primary] { s.tempAllowed[alias] = until }
+        }
         s.blockAll = limitBlocking
         s.deepInspection = settings.deepInspection
         return s
@@ -411,12 +531,12 @@ final class AppModel: ObservableObject {
     // MARK: - Elenco app
 
     /// App ordinate: prima quelle con consumi oggi, poi per ultimo utilizzo.
-    func sortedApps(includeSystem: Bool? = nil, recentDays: Int? = nil) -> [KnownApp] {
+    func sortedApps(includeSystem: Bool? = nil, recentDays: Int? = nil, by counters: [String: ByteCounter]? = nil) -> [KnownApp] {
         let showSystem = includeSystem ?? settings.showSystemProcesses
-        let today = todayTotals
+        let today = counters ?? todayTotals
         let cutoff = recentDays.flatMap { Calendar.current.date(byAdding: .day, value: -$0, to: Date()) }
         return knownApps.values
-            .filter { showSystem || $0.isBundle }
+            .filter { showSystem || !AppCatalog.isService($0.key) }
             .filter { app in cutoff.map { app.lastSeen >= $0 } ?? true }
             .sorted { a, b in
                 let ta = today[a.key]?.total ?? 0, tb = today[b.key]?.total ?? 0

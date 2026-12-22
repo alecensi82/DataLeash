@@ -7,14 +7,14 @@ struct SpeedView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 18) {
+                SectionHeader(title: "Velocità", subtitle: "Quanto sta usando la rete adesso e quanto è veloce la tua connessione.")
                 LiveSpeedCard()
                 SpeedTestCard(tester: model.speedTester)
                 SpeedHistoryCard(tester: model.speedTester)
             }
             .padding(24)
         }
-        .navigationTitle("Velocità")
     }
 }
 
@@ -34,17 +34,17 @@ struct LiveSpeedCard: View {
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 28) {
-                rateBlock(title: "Download", symbol: "arrow.down", value: model.rateIn, color: Theme.allowed)
-                rateBlock(title: "Upload", symbol: "arrow.up", value: model.rateOut, color: Theme.brand)
+                rateBlock(title: "Download", symbol: "arrow.down", value: model.rateIn, color: Theme.download)
+                rateBlock(title: "Upload", symbol: "arrow.up", value: model.rateOut, color: Theme.upload)
                 Spacer()
             }
             Chart(model.rateHistory) { s in
                 AreaMark(x: .value("Ora", s.date), y: .value("Mbps", s.bytesIn * 8 / 1_000_000), series: .value("Tipo", "Download"))
-                    .foregroundStyle(Theme.allowed.opacity(0.25))
+                    .foregroundStyle(Theme.download.opacity(0.18))
                 LineMark(x: .value("Ora", s.date), y: .value("Mbps", s.bytesIn * 8 / 1_000_000), series: .value("Tipo", "Download"))
-                    .foregroundStyle(Theme.allowed)
+                    .foregroundStyle(Theme.download)
                 LineMark(x: .value("Ora", s.date), y: .value("Mbps", s.bytesOut * 8 / 1_000_000), series: .value("Tipo", "Upload"))
-                    .foregroundStyle(Theme.brand)
+                    .foregroundStyle(Theme.upload)
             }
             .chartYAxisLabel("Mbps")
             .chartXAxis(.hidden)
@@ -65,8 +65,8 @@ struct LiveSpeedCard: View {
                 }
             }
         }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.04)))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 
     private var topApps: [(String, Double)] {
@@ -77,7 +77,7 @@ struct LiveSpeedCard: View {
         VStack(alignment: .leading, spacing: 2) {
             Label(title, systemImage: symbol).font(.caption).foregroundStyle(color)
             Text(Bytes.rate(value))
-                .font(.system(size: 26, weight: .bold, design: .rounded))
+                .font(.system(size: 26, weight: .semibold))
                 .monospacedDigit()
             Text("\(Bytes.mbps(value * 8 / 1_000_000)) Mbps")
                 .font(.caption)
@@ -152,8 +152,8 @@ struct SpeedTestCard: View {
                 .font(.caption)
             }
         }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.04)))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
         .alert("Sei su una rete a consumo", isPresented: $confirmMetered) {
             Button("Avvia comunque") { startTest() }
             Button("Annulla", role: .cancel) {}
@@ -188,7 +188,7 @@ struct SpeedTestCard: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 80, alignment: .leading)
             if let value {
-                Text(value).font(.system(size: 20, weight: .semibold, design: .rounded)).monospacedDigit()
+                Text(value).font(.system(size: 20, weight: .semibold)).monospacedDigit()
             } else if active {
                 ProgressView().controlSize(.small)
             } else {
@@ -217,11 +217,16 @@ struct SpeedGauge: View {
             let size = min(geo.size.width, geo.size.height * 2 - 10)
             let center = CGPoint(x: geo.size.width / 2, y: size / 2 + 6)
             ZStack {
-                ForEach(Array(segments.enumerated()), id: \.offset) { _, seg in
-                    ArcShape(start: seg.0, end: seg.1)
-                        .stroke(seg.2, style: StrokeStyle(lineWidth: 14, lineCap: .butt))
+                ArcShape(start: 0, end: 1)
+                    .stroke(Color.primary.opacity(0.10), style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                    .frame(width: size - 14, height: size - 14)
+                    .position(center)
+                if fraction > 0 {
+                    ArcShape(start: 0, end: fraction)
+                        .stroke(Theme.download, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                         .frame(width: size - 14, height: size - 14)
                         .position(center)
+                        .animation(.easeOut(duration: 0.3), value: fraction)
                 }
                 Needle(fraction: fraction)
                     .stroke(Color.primary, style: StrokeStyle(lineWidth: 4, lineCap: .round))
@@ -231,7 +236,7 @@ struct SpeedGauge: View {
                 Circle().fill(Color.primary).frame(width: 14, height: 14).position(center)
                 VStack(spacing: 0) {
                     Text(Bytes.mbps(mbps))
-                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .font(.system(size: 24, weight: .semibold))
                         .monospacedDigit()
                     Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
@@ -239,17 +244,15 @@ struct SpeedGauge: View {
             }
         }
     }
-
-    private var segments: [(Double, Double, Color)] {
-        [(0, 0.34, Color(red: 0.25, green: 0.82, blue: 0.50)),
-         (0.35, 0.67, Color(red: 1.0, green: 0.78, blue: 0.25)),
-         (0.68, 1.0, Color(red: 0.98, green: 0.35, blue: 0.30))]
-    }
 }
 
 private struct ArcShape: Shape {
     let start: Double
-    let end: Double
+    var end: Double
+    var animatableData: Double {
+        get { end }
+        set { end = newValue }
+    }
     func path(in rect: CGRect) -> Path {
         var p = Path()
         p.addArc(center: CGPoint(x: rect.midX, y: rect.midY), radius: rect.width / 2,
@@ -316,7 +319,7 @@ struct SpeedHistoryCard: View {
                 }
             }
         }
-        .padding(16)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.04)))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 }
