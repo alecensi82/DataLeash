@@ -10,6 +10,7 @@ import os
 @MainActor
 final class Updater: ObservableObject {
     static let repo = "alecensi82/DataLeash"
+    static let projectURL = URL(string: "https://github.com/\(repo)")!
     static let teamID = "9F246H82T6"
 
     struct Release { let version: String; let zipURL: URL; let pageURL: URL; let notes: String }

@@ -49,7 +49,8 @@ struct MenuBarLabel: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            Image(systemName: symbol)
+            Image(nsImage: MenuBarIcon.image(icon))
+                .accessibilityLabel(iconLabel)
             if model.settings.menuBarMetric == .speed {
                 Text("↓\(Bytes.rateShort(model.rateIn)) ↑\(Bytes.rateShort(model.rateOut))")
                     .monospacedDigit()
@@ -61,10 +62,19 @@ struct MenuBarLabel: View {
         .onAppear(perform: setup)
     }
 
-    private var symbol: String {
-        if model.limitBlocking { return "hand.raised.circle.fill" }
-        if model.health != .ok { return "exclamationmark.circle" }
-        return model.isActive ? "shield.lefthalf.filled" : "shield"
+    private var icon: MenuBarIcon.State {
+        if model.limitBlocking { return .limit }
+        if model.health != .ok { return .problem }
+        return model.isActive ? .on : .off
+    }
+
+    private var iconLabel: String {
+        switch icon {
+        case .off: return "DataLeash è spenta"
+        case .on: return "DataLeash è accesa"
+        case .limit: return "DataLeash: limite dati raggiunto"
+        case .problem: return "DataLeash richiede attenzione"
+        }
     }
 
     private func setup() {

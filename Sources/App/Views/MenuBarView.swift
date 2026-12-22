@@ -23,6 +23,8 @@ struct MenuBarView: View {
             appList
             Divider()
             footer
+            Divider()
+            about
         }
         .frame(width: 380)
         .background(Theme.canvas)
@@ -231,12 +233,6 @@ struct MenuBarView: View {
             Button("Apri DataLeash") { open(nil) }
             Button("Test velocità") { open(.speed) }
             Spacer()
-            if case .available(let version) = model.updater.state {
-                Button("Aggiorna a \(version)") { Task { await model.updater.install() } }
-                    .foregroundStyle(Theme.brand)
-            } else if model.updater.state == .installing {
-                ProgressView().controlSize(.small)
-            }
             Button("Esci") {
                 model.saveNow()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NSApp.terminate(nil) }
@@ -246,6 +242,51 @@ struct MenuBarView: View {
         .foregroundStyle(.primary)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+    }
+
+    /// Versione, crediti e aggiornamenti.
+    private var about: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(versionLine).lineLimit(1).help(versionHelp)
+                Link("Creata da Alessandro Censi", destination: Updater.projectURL)
+                    .foregroundStyle(.secondary)
+                    .help("Apri la pagina di DataLeash su GitHub")
+            }
+            Spacer(minLength: 8)
+            switch model.updater.state {
+            case .available(let version):
+                Button("Aggiorna a \(version)") { Task { await model.updater.install() } }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+            case .checking, .installing:
+                ProgressView().controlSize(.small)
+            default:
+                Button("Cerca aggiornamenti") { Task { await model.updater.check() } }
+                    .controlSize(.small)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 14)
+        .frame(height: 44)
+    }
+
+    private var versionLine: String {
+        let name = "DataLeash \(model.updater.currentVersion)"
+        switch model.updater.state {
+        case .idle: return name
+        case .checking: return "\(name) · controllo in corso…"
+        case .upToDate: return "\(name) · è aggiornata"
+        case .available: return "\(name) · nuova versione disponibile"
+        case .installing: return "\(name) · installazione…"
+        case .failed: return "\(name) · non riuscito, riprova"
+        }
+    }
+
+    private var versionHelp: String {
+        if case .failed(let message) = model.updater.state { return message }
+        return ""
     }
 
     private func open(_ section: MainSection?) {
