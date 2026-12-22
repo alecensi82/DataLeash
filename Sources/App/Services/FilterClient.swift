@@ -5,13 +5,36 @@ import os
 final class FilterClient {
     private let log = Logger(subsystem: "DataLeash", category: "xpc")
     private var connection: NSXPCConnection?
-    private let machServiceName: String
+    private let baseName: String
+    /// Build dell'estensione che può rispondere: quella inclusa nell'app e, se l'aggiornamento
+    /// non è ancora avvenuto, quella installata. "" = estensioni fino alla 1.4.1, senza build nel nome.
+    private var builds: [String]
+    private var current = 0
     private let teamID: String
 
     init() {
         let info = Bundle.main.infoDictionary ?? [:]
-        machServiceName = info["DLMachServiceName"] as? String ?? ""
+        baseName = info["DLMachServiceName"] as? String ?? ""
+        builds = [info["CFBundleVersion"] as? String ?? "", ""]
         teamID = info["DLTeamID"] as? String ?? ""
+    }
+
+    private var machServiceName: String {
+        builds[current].isEmpty ? baseName : "\(baseName).\(builds[current])"
+    }
+
+    /// Build dell'estensione attiva secondo macOS.
+    func setInstalledBuild(_ build: String) {
+        guard !builds.contains(build) else { return }
+        builds.insert(build, at: 1)
+        current = 0
+    }
+
+    /// Nessuna risposta: al prossimo tentativo prova un altro nome.
+    private func failed(_ c: NSXPCConnection?) {
+        guard c === connection || connection == nil else { return }
+        current = (current + 1) % builds.count
+        reset()
     }
 
     private func makeConnection() -> NSXPCConnection {
@@ -34,7 +57,7 @@ final class FilterClient {
     }
 
     private func proxy(onError: @escaping (Error) -> Void) -> FilterXPCProtocol? {
-        guard !machServiceName.isEmpty else { return nil }
+        guard !baseName.isEmpty else { return nil }
         if connection == nil { connection = makeConnection() }
         return connection?.remoteObjectProxyWithErrorHandler { error in
             DispatchQueue.main.async { onError(error) }
@@ -49,7 +72,12 @@ final class FilterClient {
 
     func drainReport(completion: @escaping (FilterReport?) -> Void) {
         let once = Once(completion)
-        guard let p = proxy(onError: { _ in once.call(nil) }) else { return once.call(nil) }
+        weak var used: NSXPCConnection?
+        guard let p = proxy(onError: { [weak self] _ in
+            self?.failed(used)
+            once.call(nil)
+        }) else { return once.call(nil) }
+        used = connection
         p.drainReport { data in
             let report = Coder.decode(FilterReport.self, from: data)
             DispatchQueue.main.async { once.call(report) }

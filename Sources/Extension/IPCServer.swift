@@ -2,6 +2,8 @@ import Foundation
 import os
 
 /// NSXPCListener sul NEMachServiceName dichiarato nell'Info.plist dell'estensione.
+/// Il nome finisce con il numero di build: durante un aggiornamento macOS può avviare la nuova estensione
+/// un istante prima che la vecchia sia chiusa e, con lo stesso nome, la nuova resterebbe irraggiungibile.
 /// Accetta solo client firmati dallo stesso team (chiave Info.plist DLTeamID).
 final class IPCServer: NSObject, NSXPCListenerDelegate, FilterXPCProtocol {
     static let shared = IPCServer()

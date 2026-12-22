@@ -26,6 +26,31 @@
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>DataLeash cerca i dispositivi collegati alla tua rete e legge dal router la velocità totale della casa. Nessun dato esce dalla rete locale.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_airplay._tcp</string>
+		<string>_raop._tcp</string>
+		<string>_googlecast._tcp</string>
+		<string>_companion-link._tcp</string>
+		<string>_androidtvremote2._tcp</string>
+		<string>_hap._tcp</string>
+		<string>_smb._tcp</string>
+		<string>_ipp._tcp</string>
+		<string>_printer._tcp</string>
+		<string>_spotify-connect._tcp</string>
+		<string>_amzn-wplay._tcp</string>
+		<string>_sonos._tcp</string>
+		<string>_hue._tcp</string>
+		<string>_workstation._tcp</string>
+		<string>_http._tcp</string>
+	</array>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Alessandro Censi</string>
 	<key>NSLocationUsageDescription</key>

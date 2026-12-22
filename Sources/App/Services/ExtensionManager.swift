@@ -31,6 +31,8 @@ final class ExtensionManager: NSObject, ObservableObject, OSSystemExtensionReque
     @Published private(set) var lastError: String?
 
     let filterBundleID: String
+    /// Build dell'estensione attiva, per sapere con quale nome contattarla.
+    var onInstalledBuild: ((String) -> Void)?
     private let log = Logger(subsystem: "DataLeash", category: "extension")
     private var activationRequest: OSSystemExtensionRequest?
     private var deactivationRequest: OSSystemExtensionRequest?
@@ -137,7 +139,7 @@ final class ExtensionManager: NSObject, ObservableObject, OSSystemExtensionReque
     private var lastRestart = Date.distantPast
 
     /// Disattiva e riattiva la configurazione del filtro: NetworkExtension riavvia il provider
-    /// e ne registra di nuovo il NEMachServiceName. Al massimo una volta al minuto, salvo `force`.
+    /// (rimedio se l'estensione non risponde). Al massimo una volta al minuto, salvo `force`.
     func restartFilter(force: Bool = false) {
         guard force || Date().timeIntervalSince(lastRestart) > 60 else { return }
         lastRestart = Date()
@@ -177,12 +179,6 @@ final class ExtensionManager: NSObject, ObservableObject, OSSystemExtensionReque
             status = .active
             if enableFilterAfterActivation {
                 setFilterEnabled(true)
-            } else {
-                // Aggiornamento: quando il nuovo processo è partito, riavvia il filtro
-                // perché registri di nuovo il servizio XPC.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
-                    self?.restartFilter(force: true)
-                }
             }
         }
     }
@@ -204,6 +200,7 @@ final class ExtensionManager: NSObject, ObservableObject, OSSystemExtensionReque
         let mine = properties.filter { $0.bundleIdentifier == filterBundleID && !$0.isUninstalling }
         if let enabled = mine.first(where: { $0.isEnabled }) {
             status = .active
+            onInstalledBuild?(enabled.bundleVersion)
             // Estensione installata più vecchia di quella nel bundle: aggiornala.
             if enabled.bundleVersion != embeddedVersion {
                 log.notice("Aggiorno estensione \(enabled.bundleVersion, privacy: .public) -> \(self.embeddedVersion, privacy: .public)")

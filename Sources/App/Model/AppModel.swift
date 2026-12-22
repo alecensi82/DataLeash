@@ -42,6 +42,7 @@ final class AppModel: ObservableObject {
     let notifier = Notifier()
     let updater = Updater()
     let speedTester = SpeedTester()
+    let lan = LANMonitor()
 
     private let client = FilterClient()
     private let log = Logger(subsystem: "DataLeash", category: "model")
@@ -103,9 +104,20 @@ final class AppModel: ObservableObject {
         network.onChange = { [weak self] in
             self?.evaluateAutomation()
             self?.networkChanged()
+            self?.lan.networkChanged()
         }
+        lan.environment = { [weak self] in
+            guard let n = self?.network else { return ("", false) }
+            return (n.interfaceName, n.isConnected && !n.isExpensive && !n.isConstrained)
+        }
+        lan.onNewDevice = { [weak self] d in
+            self?.notifier.notify(id: "lan-\(d.id)", title: "Nuovo dispositivo in rete",
+                                  body: "\(d.name) (\(d.ip)) si è collegato alla tua rete.")
+        }
+        lan.start()
         network.start()
 
+        extensionManager.onInstalledBuild = { [weak self] in self?.client.setInstalledBuild($0) }
         extensionManager.refresh()
         applyDockPolicy()
         showWelcome = !settings.onboardingDone
@@ -243,6 +255,7 @@ final class AppModel: ObservableObject {
         disconnectedSince = nil
         if !filterConnected {
             filterConnected = true
+            log.notice("Connessione XPC attiva")
             pushState(force: true)
             client.version { [weak self] v in self?.filterVersion = v }
         }

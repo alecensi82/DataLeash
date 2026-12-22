@@ -366,6 +366,12 @@ enum SystemSettings {
         }
     }
 
+    static func openLocalNetwork() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
     static func openNetwork() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.Network-Settings.extension") {
             NSWorkspace.shared.open(url)

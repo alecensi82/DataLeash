@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum MainSection: String, CaseIterable, Identifiable {
-    case overview, speed, apps, stats, operators, profiles, automation, limits, settings
+    case overview, speed, home, apps, stats, operators, profiles, automation, limits, settings
 
     var id: String { rawValue }
 
@@ -9,6 +9,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         switch self {
         case .overview: return "Panoramica"
         case .speed: return "Velocità"
+        case .home: return "Rete di casa"
         case .apps: return "App"
         case .stats: return "Statistiche"
         case .operators: return "Operatori"
@@ -20,7 +21,7 @@ enum MainSection: String, CaseIterable, Identifiable {
     }
 
     static let groups: [(String, [MainSection])] = [
-        ("Monitoraggio", [.overview, .apps, .stats, .speed, .operators]),
+        ("Monitoraggio", [.overview, .apps, .stats, .speed, .home, .operators]),
         ("Controllo", [.profiles, .automation, .limits]),
         ("DataLeash", [.settings]),
     ]
@@ -29,6 +30,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         switch self {
         case .overview: return "gauge.with.dots.needle.67percent"
         case .speed: return "speedometer"
+        case .home: return "wifi.router"
         case .apps: return "square.grid.2x2"
         case .stats: return "chart.bar.xaxis"
         case .operators: return "antenna.radiowaves.left.and.right"
@@ -61,6 +63,7 @@ struct MainView: View {
                 switch section ?? .overview {
                 case .overview: OverviewView(section: $section)
                 case .speed: SpeedView()
+                case .home: HomeNetworkView(lan: model.lan)
                 case .apps: AppsView()
                 case .stats: StatsView()
                 case .operators: OperatorsView()
