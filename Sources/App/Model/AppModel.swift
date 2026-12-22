@@ -93,6 +93,11 @@ final class AppModel: ObservableObject {
             self?.notifier.notify(id: "update-\(version)", title: "Aggiornamento disponibile",
                                   body: "DataLeash \(version) è pronta. Installala dalle Impostazioni o dal menu.")
         }
+        updater.onUpdated = { [weak self] version in
+            self?.notifier.notify(id: "updated-\(version)", title: "DataLeash aggiornata",
+                                  body: "Ora stai usando la versione \(version).")
+        }
+        updater.canInstallNow = { [weak self] in self?.canRestartForUpdate ?? false }
         updater.start()
 
         network.onChange = { [weak self] in
@@ -903,6 +908,16 @@ final class AppModel: ObservableObject {
             window.makeKeyAndOrderFront(nil)
         } else {
             openWindowAction?()
+        }
+    }
+
+    /// Il riavvio per un aggiornamento non deve disturbare: niente finestre o pannello aperti né test in corso,
+    /// e mai su una rete a consumo, perché mentre il filtro si riavvia le app non sono bloccate.
+    private var canRestartForUpdate: Bool {
+        guard network.isConnected, !network.isExpensive, !network.isConstrained,
+              !speedTester.phase.running else { return false }
+        return !NSApp.windows.contains {
+            ($0.isVisible || $0.isMiniaturized) && $0.className != "NSStatusBarWindow"
         }
     }
 

@@ -10,7 +10,7 @@ App per la barra dei menu di macOS che tiene al guinzaglio il traffico dati quan
 - **Profili** con insiemi di app consentite diverse e **automazioni**: accensione automatica su hotspot o reti a consumo, in modalità dati ridotti o su reti Wi-Fi scelte.
 - **Operatori**: riconosce l'operatore (fibra di casa, SIM del telefono in hotspot…) e somma i consumi di ciascuno, con limite di GB e giorno di rinnovo facoltativi e avvisi all'80% e al 100%.
 - **Statistiche** giornaliere, settimanali e mensili, esportabili in CSV.
-- **Aggiornamenti automatici** dalle Release di GitHub.
+- **Aggiornamenti automatici** dalle Release di GitHub: DataLeash si aggiorna da sola quando le sue finestre sono chiuse e non sei su una rete a consumo (si può disattivare nelle Impostazioni).
 
 ## Installazione
 
