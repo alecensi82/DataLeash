@@ -229,17 +229,26 @@ struct MenuBarView: View {
     // MARK: - Piè di pagina
 
     private var footer: some View {
-        HStack(spacing: 14) {
-            Button("Apri DataLeash") { open(nil) }
-            Button("Test velocità") { open(.speed) }
+        HStack(spacing: 8) {
+            Button { open(nil) } label: {
+                Label("Apri DataLeash", systemImage: "macwindow")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .frame(height: 28)
+                    .background(RoundedRectangle(cornerRadius: 7).fill(Theme.brandFill))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Apri la finestra con statistiche, operatori, profili e impostazioni")
             Spacer()
+            Button("Test velocità") { open(.speed) }
             Button("Esci") {
                 model.saveNow()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NSApp.terminate(nil) }
             }
         }
-        .buttonStyle(.borderless)
-        .foregroundStyle(.primary)
+        .buttonStyle(.bordered)
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
     }
@@ -263,7 +272,8 @@ struct MenuBarView: View {
                 ProgressView().controlSize(.small)
             default:
                 Button("Cerca aggiornamenti") { Task { await model.updater.check() } }
-                    .controlSize(.small)
+                    .buttonStyle(.plain)
+                    .underline()
             }
         }
         .font(.caption)

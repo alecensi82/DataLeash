@@ -4,6 +4,8 @@ import SwiftUI
 /// arancio = attenzione, blu = marchio e azioni.
 enum Theme {
     static let brand = dynamic(light: (0.13, 0.36, 0.78), dark: (0.42, 0.65, 1.0))
+    /// Fondo dei pulsanti principali, con testo bianco sopra.
+    static let brandFill = dynamic(light: (0.13, 0.36, 0.78), dark: (0.20, 0.44, 0.88))
     static let allowed = dynamic(light: (0.10, 0.56, 0.33), dark: (0.28, 0.80, 0.50))
     static let blocked = dynamic(light: (0.80, 0.20, 0.20), dark: (1.0, 0.45, 0.42))
     static let warning = dynamic(light: (0.76, 0.43, 0.02), dark: (1.0, 0.72, 0.28))
