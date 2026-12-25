@@ -92,9 +92,7 @@ struct LimitEditor: View {
                                  message: "Non riceverai più avvisi per questa soglia. I consumi registrati restano.", action: onDelete)
                 }
                 if let problem {
-                    Label("\(problem) Resta valido \(Bytes.format(limit.bytes)).", systemImage: "exclamationmark.circle.fill")
-                        .font(Theme.status)
-                        .foregroundStyle(Theme.blocked)
+                    FieldProblem(text: problem, kept: limit.bytes)
                 }
                 HStack(spacing: 18) {
                     Stepper("Avviso al \(limit.warnPercent)%", value: $limit.warnPercent, in: 10...99, step: 5)
@@ -116,15 +114,6 @@ struct LimitEditor: View {
         .onChange(of: limit) { _ in model.checkLimits() }
     }
 
-    /// Legge i numeri all'italiana: la virgola separa i decimali e «1.000» vale mille. «1.5» resta uno e mezzo.
-    static func parse(_ text: String) -> Double? {
-        var t = text.trimmingCharacters(in: .whitespaces)
-        if t.contains(",") || t.range(of: #"^\d{1,3}(\.\d{3})+$"#, options: .regularExpression) != nil {
-            t = t.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".")
-        }
-        return t.range(of: #"^\d*\.?\d*$"#, options: .regularExpression) != nil ? Double(t) : nil
-    }
-
     private func syncText() {
         if limit.bytes % 1_000_000_000 == 0 || limit.bytes >= 1_000_000_000 {
             unit = .gb
@@ -132,16 +121,16 @@ struct LimitEditor: View {
             unit = .mb
         }
         let value = Double(limit.bytes) / unit.multiplier
-        amountText = value == value.rounded() ? String(Int(value)) : String(format: "%.2f", locale: .current, value)
+        amountText = Amount.text(value)
     }
 
     private func apply() {
-        guard let value = Self.parse(amountText), value > 0 else {
+        guard let value = Amount.parse(amountText), value > 0 else {
             problem = "Scrivi un numero maggiore di zero, per esempio 1,5."
             return
         }
-        guard value <= 1_000_000 else {
-            problem = "Numero troppo grande."
+        guard value <= Amount.maximum else {
+            problem = Amount.tooBig
             return
         }
         problem = nil

@@ -258,6 +258,50 @@ struct Notice<Actions: View>: View {
     }
 }
 
+/// Quantità scritte a mano, lette allo stesso modo in tutti i campi.
+enum Amount {
+    static let maximum = 1_000_000.0
+    static let tooBig = "Numero troppo grande."
+
+    /// Legge i numeri all'italiana: la virgola separa i decimali e «1.000» vale mille. «1.5» resta uno e mezzo.
+    static func parse(_ text: String) -> Double? {
+        var t = text.trimmingCharacters(in: .whitespaces)
+        if t.contains(",") || t.range(of: #"^\d{1,3}(\.\d{3})+$"#, options: .regularExpression) != nil {
+            t = t.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".")
+        }
+        return t.range(of: #"^\d*\.?\d*$"#, options: .regularExpression) != nil ? Double(t) : nil
+    }
+
+    /// Come `parse` lo rilegge: virgola per i decimali, senza zeri inutili.
+    static func text(_ value: Double) -> String {
+        var t = String(format: "%.3f", value).replacingOccurrences(of: ".", with: ",")
+        while t.hasSuffix("0") { t.removeLast() }
+        if t.hasSuffix(",") { t.removeLast() }
+        return t
+    }
+
+    /// Campo GB di un piano dati: vuoto o zero significa nessun limite.
+    static func plan(_ text: String) -> (bytes: Int64?, problem: String?) {
+        if text.trimmingCharacters(in: .whitespaces).isEmpty { return (0, nil) }
+        guard let gb = parse(text) else { return (nil, "Scrivi un numero, per esempio 50 o 1,5. Vuoto: nessun limite.") }
+        return gb <= maximum ? (Int64(gb * 1_000_000_000), nil) : (nil, tooBig)
+    }
+
+    static func planText(_ bytes: Int64) -> String { bytes > 0 ? text(bytes.gigabytes) : "" }
+}
+
+/// Errore sotto un campo, con il valore che resta in uso.
+struct FieldProblem: View {
+    let text: String
+    let kept: Int64
+
+    var body: some View {
+        Label(text + (kept > 0 ? " Resta valido \(Bytes.format(kept))." : ""), systemImage: "exclamationmark.circle.fill")
+            .font(Theme.status)
+            .foregroundStyle(Theme.blocked)
+    }
+}
+
 enum When {
     /// "adesso", "5 minuti fa", "ieri": senza secondi che scorrono.
     static func ago(_ date: Date) -> String {

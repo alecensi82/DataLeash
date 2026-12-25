@@ -3,6 +3,8 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @State private var planText = ""
+    @State private var planProblem: String?
+    @FocusState private var editingPlan: Bool
     @State private var confirmReset = false
     @State private var confirmUninstall = false
 
@@ -45,9 +47,11 @@ struct SettingsView: View {
                 if model.settings.planEnabled {
                     HStack {
                         TextField("Limite", text: $planText, prompt: Text("es. 50"))
+                            .focused($editingPlan)
                             .onSubmit(applyPlan)
                         Text("GB").foregroundStyle(.secondary)
                     }
+                    if let planProblem { FieldProblem(text: planProblem, kept: model.settings.planBytes) }
                     Picker("Si rinnova il giorno", selection: $model.settings.renewalDay) {
                         ForEach(1...31, id: \.self) { Text("\($0)").tag($0) }
                     }
@@ -106,10 +110,13 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .onAppear {
-            planText = model.settings.planBytes > 0 ? formatGB(model.settings.planBytes) : ""
+            planText = Amount.planText(model.settings.planBytes)
             model.launchAtLogin = LoginItem.isEnabled
         }
         .onChange(of: planText) { _ in applyPlan() }
+        .onChange(of: editingPlan) { on in
+            if !on && planProblem != nil { planText = Amount.planText(model.settings.planBytes) }
+        }
         .confirmationDialog("Azzerare tutte le statistiche?", isPresented: $confirmReset) {
             Button("Azzera", role: .destructive) { model.resetStatistics() }
         } message: {
@@ -123,19 +130,9 @@ struct SettingsView: View {
     }
 
     private func applyPlan() {
-        let normalized = planText.replacingOccurrences(of: ",", with: ".")
-        if normalized.trimmingCharacters(in: .whitespaces).isEmpty {
-            model.settings.planBytes = 0
-            return
-        }
-        guard let gb = Double(normalized), gb >= 0 else { return }
-        let bytes = Int64(gb * 1_000_000_000)
-        if bytes != model.settings.planBytes { model.settings.planBytes = bytes }
-    }
-
-    private func formatGB(_ bytes: Int64) -> String {
-        let gb = bytes.gigabytes
-        return gb == gb.rounded() ? String(Int(gb)) : String(format: "%.1f", gb)
+        let r = Amount.plan(planText)
+        planProblem = r.problem
+        if let bytes = r.bytes, bytes != model.settings.planBytes { model.settings.planBytes = bytes }
     }
 
     private func dateString(_ d: Date) -> String {

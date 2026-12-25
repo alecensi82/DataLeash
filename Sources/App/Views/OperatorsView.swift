@@ -109,6 +109,8 @@ struct OperatorCard: View {
 
     @State private var name = ""
     @State private var planText = ""
+    @State private var planProblem: String?
+    @FocusState private var editingPlan: Bool
     @State private var confirmForget = false
 
     var body: some View {
@@ -162,10 +164,12 @@ struct OperatorCard: View {
                         set: { v in model.updateOperator(op.id) { $0.planEnabled = v } }))
                         .toggleStyle(.switch)
                         .controlSize(.small)
+                        .fixedSize()
                     if op.planEnabled {
                         TextField("GB", text: $planText, prompt: Text("es. 50"))
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 70)
+                            .focused($editingPlan)
                             .onSubmit(savePlan)
                         Text("GB")
                         Picker("si rinnova il giorno", selection: Binding(
@@ -178,19 +182,22 @@ struct OperatorCard: View {
                         Text("Facoltativo: GB del piano e giorno di rinnovo")
                             .foregroundStyle(.secondary)
                     }
-                    Spacer()
-                    if op.limitBytes > 0 {
-                        let progress = Double(periodTotal.total) / Double(op.limitBytes)
+                    Spacer(minLength: 0)
+                }
+                .font(.callout)
+                if op.planEnabled, let planProblem { FieldProblem(text: planProblem, kept: op.planBytes) }
+                if op.limitBytes > 0 {
+                    let progress = Double(periodTotal.total) / Double(op.limitBytes)
+                    HStack {
                         ProgressView(value: min(progress, 1))
                             .tint(progress >= 1 ? Theme.blocked : (progress > 0.8 ? Theme.warningFill : Theme.brand))
-                            .frame(width: 140)
                         Text("\(Int(progress * 100))% · restano \(Bytes.short(max(op.limitBytes - periodTotal.total, 0)))")
                             .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
+                            .fixedSize()
                     }
                 }
-                .font(.callout)
                 if op.planEnabled {
                     Text("Periodo attuale: \(DateFormatter.localizedString(from: model.billingPeriodStart(renewalDay: op.renewalDay), dateStyle: .medium, timeStyle: .none)) – \(DateFormatter.localizedString(from: model.billingPeriodEnd(renewalDay: op.renewalDay), dateStyle: .medium, timeStyle: .none)) · avvisi all'80% e al 100%")
                         .font(.caption)
@@ -200,10 +207,13 @@ struct OperatorCard: View {
         }
         .onAppear {
             name = op.customName
-            planText = op.planBytes > 0 ? trimmed(Double(op.planBytes) / 1_000_000_000) : ""
+            planText = Amount.planText(op.planBytes)
         }
         .onChange(of: name) { _ in saveName() }
         .onChange(of: planText) { _ in savePlan() }
+        .onChange(of: editingPlan) { on in
+            if !on && planProblem != nil { planText = Amount.planText(op.planBytes) }
+        }
         .confirmationDialog("Dimenticare \(op.displayName)?", isPresented: $confirmForget) {
             Button("Dimentica", role: .destructive) { model.forgetOperator(op.id) }
         } message: {
@@ -225,20 +235,9 @@ struct OperatorCard: View {
     }
 
     private func savePlan() {
-        let normalized = planText.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
-        let bytes: Int64
-        if normalized.isEmpty {
-            bytes = 0
-        } else if let gb = Double(normalized), gb >= 0 {
-            bytes = Int64(gb * 1_000_000_000)
-        } else {
-            return
-        }
-        guard bytes != op.planBytes else { return }
+        let r = Amount.plan(planText)
+        planProblem = r.problem
+        guard let bytes = r.bytes, bytes != op.planBytes else { return }
         model.updateOperator(op.id) { $0.planBytes = bytes }
-    }
-
-    private func trimmed(_ v: Double) -> String {
-        v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
     }
 }
