@@ -22,6 +22,7 @@ final class FilterEngine {
     private var pending = FilterReport()
     private var flows: [UUID: FlowInfo] = [:]
     private var dirty = false
+    private var filtering = false
     private let stateURL: URL
     private let pendingURL: URL
     private let ioQueue = DispatchQueue(label: "DataLeashFilter.engine.io")
@@ -139,11 +140,14 @@ final class FilterEngine {
 
     // MARK: - Report
 
+    func setFiltering(_ on: Bool) { lock.locked { filtering = on } }
+
     func drain() -> FilterReport {
         lock.locked {
             var report = pending
             report.openFlows = flows.count
             report.deepInspection = state.deepInspection
+            report.filtering = filtering
             pending = FilterReport()
             dirty = true
             return report

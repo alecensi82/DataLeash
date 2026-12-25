@@ -39,103 +39,106 @@ struct StatsView: View {
     var body: some View {
         let points = chartPoints
         let unit = (points.map(\.megabytes).max() ?? 0) >= 1_000 ? "GB" : "MB"
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .firstTextBaseline) {
-                    SectionHeader(title: "Statistiche", subtitle: subtitle)
-                    Button {
-                        model.exportCSV()
-                    } label: {
-                        Label("Esporta CSV", systemImage: "square.and.arrow.up")
-                    }
-                }
-                HStack {
-                    Picker("Periodo", selection: $period) {
-                        ForEach(StatsPeriod.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    Picker("Conteggio", selection: $filter) {
-                        ForEach(UsageFilter.allCases) { Text($0.label).tag($0) }
-                    }
-                    .labelsHidden()
-                    .frame(width: 180)
-                    Picker("Operatore", selection: $operatorID) {
-                        Text("Tutti gli operatori").tag(String?.none)
-                        ForEach(model.sortedOperators) { op in
-                            Label(op.displayName, systemImage: op.symbol).tag(String?.some(op.id))
-                        }
-                        Text("Non riconosciuto").tag(String?.some(NetOperator.unknownID))
-                    }
-                    .labelsHidden()
-                    .frame(width: 200)
-                }
-
-                HStack(alignment: .top, spacing: 12) {
-                    StatCard(title: "Scaricati", value: Bytes.format(grandTotal.bytesIn), symbol: "arrow.down.circle", tint: Theme.download)
-                    StatCard(title: "Inviati", value: Bytes.format(grandTotal.bytesOut), symbol: "arrow.up.circle", tint: Theme.upload)
-                    StatCard(title: "Totale", value: Bytes.format(grandTotal.total),
-                             subtitle: "Accesa \(Bytes.short(model.totals(for: period, operatorID: operatorID).values.reduce(ByteCounter(), +).on)) · spenta \(Bytes.short(model.totals(for: period, operatorID: operatorID).values.reduce(ByteCounter(), +).off))",
-                             symbol: "sum", tint: .secondary)
-                }
-
-                GroupBox {
-                    Chart(points) { point in
-                        BarMark(x: .value("Giorno", point.date, unit: .day),
-                                y: .value(unit, point.megabytes / (unit == "GB" ? 1_000 : 1)))
-                            .foregroundStyle(by: .value("Direzione", point.direction))
-                    }
-                    .chartForegroundStyleScale(["Scaricati": Theme.download, "Inviati": Theme.upload])
-                    .chartYAxisLabel(unit)
-                    .frame(height: 220)
-                    .padding(8)
-                } label: {
-                    Text(period == .session || period == .today ? "Ultimi 7 giorni" : "Consumo giornaliero")
-                }
-
-                GroupBox {
-                    VStack(spacing: 0) {
-                        HStack {
-                            Text("App").frame(maxWidth: .infinity, alignment: .leading)
-                            Text("Scaricati").frame(width: 90, alignment: .trailing)
-                            Text("Inviati").frame(width: 90, alignment: .trailing)
-                            Text("Totale").frame(width: 90, alignment: .trailing)
-                            Text("%").frame(width: 50, alignment: .trailing)
-                        }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 6)
-                        Divider()
-                        if totals.isEmpty {
-                            Text("Nessun dato per questo periodo.")
-                                .foregroundStyle(.secondary)
-                                .padding(20)
-                        }
-                        ForEach(totals, id: \.key) { item in
-                            HStack {
-                                HStack(spacing: 8) {
-                                    AppIconView(key: item.key, size: 18)
-                                    Text(model.knownApps[item.key]?.name ?? AppCatalog.shared.displayName(for: item.key, fallback: item.key))
-                                        .lineLimit(1)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                Text(Bytes.short(item.counter.bytesIn)).frame(width: 90, alignment: .trailing)
-                                Text(Bytes.short(item.counter.bytesOut)).frame(width: 90, alignment: .trailing)
-                                Text(Bytes.short(item.counter.total)).frame(width: 90, alignment: .trailing).bold()
-                                Text(percent(item.counter.total)).frame(width: 50, alignment: .trailing).foregroundStyle(.secondary)
-                            }
-                            .font(.callout)
-                            .monospacedDigit()
-                            .padding(.vertical, 5)
-                            Divider()
-                        }
-                    }
-                } label: {
-                    Text("Per app")
-                }
+        Page {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { periodPicker; Spacer(minLength: 0); pickers }
+                VStack(alignment: .leading, spacing: 10) { periodPicker; HStack(spacing: 10) { pickers } }
             }
-            .padding(24)
+            SectionIntro(subtitle)
+
+            AdaptiveCards {
+                StatCard(title: "Scaricati", value: Bytes.format(grandTotal.bytesIn), symbol: "arrow.down.circle", tint: Theme.download)
+                StatCard(title: "Inviati", value: Bytes.format(grandTotal.bytesOut), symbol: "arrow.up.circle", tint: Theme.upload)
+                StatCard(title: "Totale", value: Bytes.format(grandTotal.total),
+                         subtitle: "Accesa \(Bytes.short(model.totals(for: period, operatorID: operatorID).values.reduce(ByteCounter(), +).on)) · spenta \(Bytes.short(model.totals(for: period, operatorID: operatorID).values.reduce(ByteCounter(), +).off))",
+                         symbol: "sum")
+            }
+
+            GroupBox {
+                Chart(points) { point in
+                    BarMark(x: .value("Giorno", point.date, unit: .day),
+                            y: .value(unit, point.megabytes / (unit == "GB" ? 1_000 : 1)))
+                        .foregroundStyle(by: .value("Direzione", point.direction))
+                        .cornerRadius(3)
+                }
+                .chartForegroundStyleScale(["Scaricati": Theme.download, "Inviati": Theme.upload])
+                .chartYAxisLabel(unit)
+                .frame(height: 220)
+                .padding(8)
+            } label: {
+                Text(period == .session || period == .today ? "Ultimi 7 giorni" : "Consumo giornaliero")
+            }
+
+            GroupBox {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text("App").frame(maxWidth: .infinity, alignment: .leading)
+                        Text("Scaricati").frame(width: 90, alignment: .trailing)
+                        Text("Inviati").frame(width: 90, alignment: .trailing)
+                        Text("Totale").frame(width: 90, alignment: .trailing)
+                        Text("%").frame(width: 50, alignment: .trailing)
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 6)
+                    Divider()
+                    if totals.isEmpty {
+                        Text("Nessun dato per questo periodo.")
+                            .foregroundStyle(.secondary)
+                            .padding(20)
+                    }
+                    ForEach(totals, id: \.key) { item in
+                        HStack {
+                            HStack(spacing: 8) {
+                                AppIconView(key: item.key, size: 18)
+                                Text(model.knownApps[item.key]?.name ?? AppCatalog.shared.displayName(for: item.key, fallback: item.key))
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(Bytes.short(item.counter.bytesIn)).frame(width: 90, alignment: .trailing)
+                            Text(Bytes.short(item.counter.bytesOut)).frame(width: 90, alignment: .trailing)
+                            Text(Bytes.short(item.counter.total)).frame(width: 90, alignment: .trailing).bold()
+                            Text(percent(item.counter.total)).frame(width: 50, alignment: .trailing).foregroundStyle(.secondary)
+                        }
+                        .font(.callout)
+                        .monospacedDigit()
+                        .padding(.vertical, 5)
+                        Divider()
+                    }
+                }
+            } label: {
+                Text("Per app")
+            }
         }
+    }
+
+    private var periodPicker: some View {
+        Picker("Periodo", selection: $period) {
+            ForEach(StatsPeriod.allCases) { Text($0.label).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    @ViewBuilder private var pickers: some View {
+        Picker("Conteggio", selection: $filter) {
+            ForEach(UsageFilter.allCases) { Text($0.label).tag($0) }
+        }
+        .labelsHidden()
+        .fixedSize()
+        Picker("Operatore", selection: $operatorID) {
+            Text("Tutti gli operatori").tag(String?.none)
+            ForEach(model.sortedOperators) { op in
+                Label(op.displayName, systemImage: op.symbol).tag(String?.some(op.id))
+            }
+            Text("Non riconosciuto").tag(String?.some(NetOperator.unknownID))
+        }
+        .labelsHidden()
+        .fixedSize()
+        Button { model.exportCSV() } label: { Image(systemName: "square.and.arrow.up") }
+            .help("Esporta i consumi in CSV")
+            .accessibilityLabel("Esporta CSV")
     }
 
     private var subtitle: String {

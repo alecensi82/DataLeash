@@ -7,10 +7,7 @@ struct SettingsView: View {
     @State private var confirmUninstall = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeader(title: "Impostazioni", subtitle: nil).padding([.horizontal, .top], 24)
-            form
-        }
+        form
     }
 
     private var form: some View {

@@ -4,52 +4,46 @@ struct LimitsView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                SectionHeader(title: "Limiti",
-                              subtitle: "Ricevi un avviso quando ti avvicini a una soglia e, se vuoi, blocca tutta la rete quando la superi.")
+        Page {
+            SectionIntro("Ricevi un avviso quando ti avvicini a una soglia e, se vuoi, blocca tutta la rete quando la superi.")
 
-                if model.limitBlocking || model.limitOverrideActive {
-                    HStack {
-                        Image(systemName: model.limitBlocking ? "hand.raised.fill" : "lock.open")
-                            .foregroundStyle(model.limitBlocking ? Theme.blocked : Theme.warning)
-                        Text(model.limitBlocking
-                             ? "Un limite è stato superato: tutte le app sono bloccate."
-                             : "Blocco per limite sospeso fino a domani.")
-                        Spacer()
-                        if model.limitBlocking {
-                            Button("Sblocca fino a domani") { model.overrideLimitsUntilTomorrow() }
-                        } else {
-                            Button("Riattiva blocco") {
-                                model.settings.limitOverrideUntil = nil
-                                model.checkLimits()
-                            }
+            if model.limitBlocking || model.limitOverrideActive {
+                Notice(symbol: model.limitBlocking ? "hand.raised.fill" : "lock.open",
+                       tint: model.limitBlocking ? Theme.blocked : Theme.warning,
+                       title: model.limitBlocking ? "Un limite è stato superato: tutte le app sono bloccate" : "Blocco per limite sospeso fino a domani") {
+                    if model.limitBlocking {
+                        Button("Sblocca fino a domani") { model.overrideLimitsUntilTomorrow() }
+                    } else {
+                        Button("Riattiva blocco") {
+                            model.settings.limitOverrideUntil = nil
+                            model.checkLimits()
                         }
                     }
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill((model.limitBlocking ? Theme.blocked : Theme.warning).opacity(0.10)))
-                }
-
-                Toggle("Conta solo i dati usati con DataLeash accesa", isOn: $model.settings.limitsOnlyWhenActive)
-                    .onChange(of: model.settings.limitsOnlyWhenActive) { _ in model.checkLimits() }
-
-                if model.settings.limits.isEmpty {
-                    Text("Nessun limite impostato.").foregroundStyle(.secondary)
-                }
-                ForEach($model.settings.limits) { $limit in
-                    LimitEditor(limit: $limit) {
-                        model.settings.limits.removeAll { $0.id == limit.id }
-                        model.checkLimits()
-                    }
-                }
-
-                Button {
-                    model.settings.limits.append(DataLimit())
-                } label: {
-                    Label("Aggiungi limite", systemImage: "plus.circle.fill")
                 }
             }
-            .padding(24)
+
+            if model.settings.limits.isEmpty {
+                EmptyState(symbol: "hand.raised", title: "Nessun limite impostato",
+                           detail: "Scegli quanti dati usare in un giorno, una settimana o un mese: DataLeash ti avvisa prima di arrivarci.") {
+                    Button("Aggiungi un limite") { model.settings.limits.append(DataLimit()) }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                }
+            }
+            ForEach($model.settings.limits) { $limit in
+                LimitEditor(limit: $limit) {
+                    model.settings.limits.removeAll { $0.id == limit.id }
+                    model.checkLimits()
+                }
+            }
+
+            if !model.settings.limits.isEmpty {
+                Button { model.settings.limits.append(DataLimit()) } label: { Label("Aggiungi limite", systemImage: "plus") }
+            }
+
+            Toggle("Conta solo i dati usati con DataLeash accesa", isOn: $model.settings.limitsOnlyWhenActive)
+                .toggleStyle(TrailingSwitchStyle())
+                .card(padding: 14)
+                .onChange(of: model.settings.limitsOnlyWhenActive) { _ in model.checkLimits() }
         }
     }
 }

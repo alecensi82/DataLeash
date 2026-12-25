@@ -5,26 +5,22 @@ struct OperatorsView: View {
     @State private var period: StatsPeriod = .month30
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                SectionHeader(title: "Operatori",
-                              subtitle: "DataLeash riconosce l'operatore di ogni connessione (fibra di casa, SIM in hotspot…) e tiene i consumi separati.")
-                current
-                totals
-                ForEach(model.sortedOperators) { op in
-                    OperatorCard(op: op, period: period)
-                }
-                if model.operatorStore.operators.isEmpty {
-                    Text(model.settings.operatorLookup
-                         ? "Nessun operatore rilevato finora."
-                         : "Il rilevamento dell'operatore è spento nelle Impostazioni.")
-                        .foregroundStyle(.secondary)
-                }
-                Text("L'operatore viene ricavato dall'IP pubblico (servizio ifconfig.co, in alternativa ipinfo.io). Alcuni operatori risultano col nome della rete che li ospita (es. un operatore virtuale appare come la rete madre): rinominali come preferisci.")
-                    .font(.caption)
+        Page {
+            SectionIntro("DataLeash riconosce l'operatore di ogni connessione (fibra di casa, SIM in hotspot…) e tiene i consumi separati.")
+            current
+            totals
+            ForEach(model.sortedOperators) { op in
+                OperatorCard(op: op, period: period)
+            }
+            if model.operatorStore.operators.isEmpty {
+                Text(model.settings.operatorLookup
+                     ? "Nessun operatore rilevato finora."
+                     : "Il rilevamento dell'operatore è spento nelle Impostazioni.")
                     .foregroundStyle(.secondary)
             }
-            .padding(24)
+            Text("L'operatore viene ricavato dall'IP pubblico (servizio ifconfig.co, in alternativa ipinfo.io). Alcuni operatori risultano col nome della rete che li ospita (es. un operatore virtuale appare come la rete madre): rinominali come preferisci.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -33,10 +29,7 @@ struct OperatorsView: View {
     private var current: some View {
         GroupBox {
             HStack(spacing: 14) {
-                Image(systemName: model.currentOperator?.symbol ?? "questionmark.circle")
-                    .font(.system(size: 28))
-                    .foregroundStyle(Theme.brand)
-                    .frame(width: 40)
+                IconTile(symbol: model.currentOperator?.symbol ?? "questionmark.circle", size: 44)
                 VStack(alignment: .leading, spacing: 3) {
                     if let op = model.currentOperator {
                         Text(op.displayName).font(.title3.bold())
@@ -94,18 +87,17 @@ struct OperatorsView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
-            HStack(alignment: .top, spacing: 12) {
+            AdaptiveCards {
                 StatCard(title: "Traffico complessivo", value: Bytes.format(all.total),
                          subtitle: "↓ \(Bytes.short(all.bytesIn))  ↑ \(Bytes.short(all.bytesOut))",
-                         symbol: "sum", tint: .secondary)
+                         symbol: "sum")
                 StatCard(title: "Su reti mobili (SIM)", value: Bytes.format(mobile.total),
                          subtitle: "Operatori usati in hotspot o segnati come mobili",
-                         symbol: "antenna.radiowaves.left.and.right", tint: .secondary)
+                         symbol: "antenna.radiowaves.left.and.right", tint: Theme.media)
                 StatCard(title: "Operatori usati", value: "\(perOperator.keys.filter { $0 != NetOperator.unknownID }.count)",
                          subtitle: perOperator[NetOperator.unknownID].map { "Non riconosciuto: \(Bytes.short($0.total))" } ?? "Tutto il traffico è attribuito",
-                         symbol: "building.2", tint: .secondary)
+                         symbol: "building.2", tint: Theme.upload)
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -124,10 +116,7 @@ struct OperatorCard: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
-                    Image(systemName: op.symbol)
-                        .font(.title3)
-                        .foregroundStyle(op.id == model.currentOperatorID ? Theme.brand : .secondary)
-                        .frame(width: 28)
+                    IconTile(symbol: op.symbol, tint: op.id == model.currentOperatorID ? Theme.brand : .secondary, size: 30)
                     TextField(op.org, text: $name)
                         .textFieldStyle(.roundedBorder)
                         .frame(maxWidth: 240)

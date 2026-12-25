@@ -12,10 +12,12 @@ enum Theme {
     static let download = dynamic(light: (0.13, 0.45, 0.86), dark: (0.40, 0.68, 1.0))
     static let upload = dynamic(light: (0.50, 0.30, 0.80), dark: (0.74, 0.60, 1.0))
 
+    static let media = dynamic(light: (0.80, 0.36, 0.10), dark: (1.0, 0.62, 0.38))
+
     static let canvas = dynamic(light: (0.957, 0.961, 0.969), dark: (0.115, 0.12, 0.135))
     static let card = dynamic(light: (1, 1, 1), dark: (0.165, 0.172, 0.19))
     static let hairline = Color.primary.opacity(0.09)
-    static let radius: CGFloat = 10
+    static let radius: CGFloat = 14
 
     private static func dynamic(light: (Double, Double, Double), dark: (Double, Double, Double)) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -36,6 +38,111 @@ struct CardBackground: ViewModifier {
 
 extension View {
     func card(padding: CGFloat = 16) -> some View { self.padding(padding).modifier(CardBackground()) }
+}
+
+/// Contenuto di una sezione: scorre dentro la finestra e non si allarga all'infinito.
+struct Page<Content: View>: View {
+    var spacing: CGFloat = 16
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: spacing, content: content)
+                .frame(maxWidth: 1120, alignment: .leading)
+                .padding(.horizontal, 24)
+                .padding(.top, 12)
+                .padding(.bottom, 28)
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// Icona su un quadrato arrotondato colorato.
+struct IconTile: View {
+    let symbol: String
+    var tint: Color = Theme.brand
+    var size: CGFloat = 28
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.46, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(tint.opacity(0.14)))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Campo di ricerca con lente e pulsante per svuotarlo.
+struct SearchField: View {
+    var prompt = "Cerca"
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField(prompt, text: $text).textFieldStyle(.plain)
+            if !text.isEmpty {
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Svuota la ricerca")
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 28)
+        .background(Capsule().fill(Theme.card))
+        .overlay(Capsule().strokeBorder(Theme.hairline))
+    }
+}
+
+/// Filtro a pillola con conteggio.
+struct Chip: View {
+    let title: String
+    var count: Int?
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Text(title)
+                if let count { Text("\(count)").monospacedDigit().opacity(0.7) }
+            }
+            .font(.callout.weight(.medium))
+            .foregroundStyle(selected ? Color.white : Color.primary)
+            .padding(.horizontal, 12)
+            .frame(height: 28)
+            .background(Capsule().fill(selected ? Theme.brandFill : Theme.card))
+            .overlay(Capsule().strokeBorder(selected ? .clear : Theme.hairline))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Sezione ancora vuota: spiega a cosa serve e propone il primo passo.
+struct EmptyState<Actions: View>: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    @ViewBuilder var actions: () -> Actions
+
+    var body: some View {
+        VStack(spacing: 12) {
+            IconTile(symbol: symbol, size: 56)
+            Text(title).font(.title3.weight(.semibold))
+            Text(detail)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 460)
+            actions().padding(.top, 4)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 24)
+        .card()
+    }
 }
 
 struct CardGroupBoxStyle: GroupBoxStyle {
@@ -146,6 +253,21 @@ struct SolidSwitchStyle: ToggleStyle {
     }
 }
 
+/// Testo a sinistra e interruttore a destra, come nelle Impostazioni di Sistema.
+struct TrailingSwitchStyle: ToggleStyle {
+    var tint: Color = Theme.brandFill
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.label
+            Spacer(minLength: 0)
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+                .toggleStyle(SolidSwitchStyle(tint: tint))
+                .labelsHidden()
+        }
+    }
+}
+
 /// Interruttore di un'app: acceso = può usare la rete quando DataLeash è accesa.
 /// Larghezza fissa, così le righe restano allineate.
 struct RuleSwitch: View {
@@ -232,13 +354,13 @@ struct StatCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: symbol).foregroundStyle(tint)
+                IconTile(symbol: symbol, tint: tint, size: 24)
                 Text(title).foregroundStyle(.secondary)
             }
             .font(.callout.weight(.medium))
             .lineLimit(1)
             Text(value)
-                .font(.system(size: 21, weight: .semibold))
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -255,6 +377,42 @@ struct StatCard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .card(padding: 14)
+    }
+}
+
+/// Schede affiancate, tutte alte uguali; se la finestra è stretta vanno a due per riga.
+struct AdaptiveCards: Layout {
+    var spacing: CGFloat = 12
+    var minWidth: CGFloat = 165
+
+    private func columns(_ width: CGFloat, _ n: Int) -> Int {
+        n > 2 && (width - spacing * CGFloat(n - 1)) / CGFloat(n) < minWidth ? 2 : max(n, 1)
+    }
+
+    private func heights(_ width: CGFloat, _ subviews: Subviews) -> (cell: CGFloat, columns: Int, rows: [CGFloat]) {
+        let c = columns(width, subviews.count), cell = (width - spacing * CGFloat(c - 1)) / CGFloat(c)
+        let rows = stride(from: 0, to: subviews.count, by: c).map { i in
+            subviews[i..<min(i + c, subviews.count)].map { $0.sizeThatFits(.init(width: cell, height: nil)).height }.max() ?? 0
+        }
+        return (cell, c, rows)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 700
+        let rows = heights(width, subviews).rows
+        return CGSize(width: width, height: rows.reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let h = heights(bounds.width, subviews)
+        var y = bounds.minY
+        for (r, height) in h.rows.enumerated() {
+            for c in 0..<h.columns where r * h.columns + c < subviews.count {
+                subviews[r * h.columns + c].place(at: CGPoint(x: bounds.minX + CGFloat(c) * (h.cell + spacing), y: y),
+                                                  proposal: .init(width: h.cell, height: height))
+            }
+            y += height + spacing
+        }
     }
 }
 
@@ -284,20 +442,16 @@ struct TightLabelStyle: LabelStyle {
     }
 }
 
-struct SectionHeader: View {
-    let title: String
-    var subtitle: String?
+/// Riga introduttiva della sezione: il titolo è già nella barra della finestra.
+struct SectionIntro: View {
+    let text: String
+    init(_ text: String) { self.text = text }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.title2.bold())
-            if let subtitle {
-                Text(subtitle)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        Text(text)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -335,6 +489,9 @@ struct HealthBanner: View {
         case .filterOff:
             return ("Il filtro è disattivato", "Riattivalo per bloccare e contare.",
                     "Attiva filtro", { model.extensionManager.setFilterEnabled(true) })
+        case .notFiltering:
+            return ("Il filtro non è in funzione", "Le app non sono bloccate e i consumi non vengono contati. DataLeash sta provando a riavviarlo.",
+                    "Riprova", { model.extensionManager.restartFilter(force: true) })
         case .notConnected:
             if let since = model.disconnectedSince, Date().timeIntervalSince(since) > 180 {
                 return ("Il filtro funziona, ma l'app non riesce a collegarsi",

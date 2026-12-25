@@ -236,6 +236,22 @@ final class AppModel: ObservableObject {
     }
 
     @Published private(set) var disconnectedSince: Date?
+    /// L'estensione risponde ma macOS non le fa filtrare il traffico: niente blocchi né conteggi.
+    @Published private(set) var filterIdle = false
+    private var idleSince: Date?
+
+    private func checkFiltering(_ filtering: Bool?) {
+        guard filtering == false, extensionManager.status == .active, extensionManager.filterEnabled else {
+            idleSince = nil
+            if filterIdle { filterIdle = false; log.notice("Il filtro è ripartito") }
+            return
+        }
+        let since = idleSince ?? Date()
+        idleSince = since
+        guard Date().timeIntervalSince(since) > 10 else { return }
+        if !filterIdle { filterIdle = true; log.error("Il filtro non è in funzione: lo riavvio") }
+        extensionManager.restartFilter()
+    }
 
     private func handle(_ report: FilterReport?) {
         guard let report else {
@@ -259,6 +275,7 @@ final class AppModel: ObservableObject {
             pushState(force: true)
             client.version { [weak self] v in self?.filterVersion = v }
         }
+        checkFiltering(report.filtering)
         openFlows = report.openFlows
         lastReportAt = Date()
         recordRates(UsageStore.remap(report.apps.mapValues { $0.counter }) { self.primaryKey($0) })
@@ -917,7 +934,7 @@ final class AppModel: ObservableObject {
 
     func openMainWindow() {
         NSApp.activate(ignoringOtherApps: true)
-        if let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" || $0.title == "DataLeash" }) {
+        if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
             window.makeKeyAndOrderFront(nil)
         } else {
             openWindowAction?()
@@ -953,7 +970,7 @@ final class AppModel: ObservableObject {
     // MARK: - Stato complessivo
 
     enum Health {
-        case ok, needsInstall, needsApproval, filterOff, notConnected
+        case ok, needsInstall, needsApproval, filterOff, notConnected, notFiltering
     }
 
     var health: Health {
@@ -963,7 +980,8 @@ final class AppModel: ObservableObject {
         case .unknown, .activating: return filterConnected ? .ok : .notConnected
         case .active:
             if !extensionManager.filterEnabled { return .filterOff }
-            return filterConnected ? .ok : .notConnected
+            if !filterConnected { return .notConnected }
+            return filterIdle ? .notFiltering : .ok
         }
     }
 }

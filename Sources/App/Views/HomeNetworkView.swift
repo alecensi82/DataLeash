@@ -5,34 +5,63 @@ struct HomeNetworkView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var lan: LANMonitor
     @State private var search = ""
-    @State private var showOffline = true
-    @State private var sortOrder = [KeyPathComparator(\Row.order), KeyPathComparator(\Row.ipNumber)]
+    @State private var category: Category?
+    @State private var sort: Sort = .address
+    @State private var showOffline = false
     @State private var renaming: LANDevice?
     @State private var newName = ""
 
-    struct Row: Identifiable {
-        let device: LANDevice
-        var id: String { device.id }
-        var name: String { device.name.lowercased() }
-        var ipNumber: UInt32 { LANScanner.number(device.ip) }
-        var latency: Double { device.latency ?? .greatestFiniteMagnitude }
-        /// Prima il router e questo Mac, poi i collegati, infine gli assenti.
-        var order: Int { !device.online ? 3 : device.kind == .router ? 0 : device.isThisMac ? 1 : 2 }
+    enum Sort: String, CaseIterable, Identifiable {
+        case name = "Nome", address = "Indirizzo", latency = "Tempo di risposta"
+        var id: String { rawValue }
     }
 
-    private var rows: [Row] {
-        lan.devices
-            .filter { showOffline || $0.online }
-            .filter { d in
-                search.isEmpty || [d.name, d.detail, d.ip, d.mac ?? ""].contains { $0.localizedCaseInsensitiveContains(search) }
+    enum Category: String, CaseIterable, Identifiable {
+        case network = "Rete", personal = "Computer e telefoni", media = "TV e audio", smart = "Casa smart", other = "Altri"
+        var id: String { rawValue }
+
+        init(_ kind: LANDeviceKind) {
+            switch kind {
+            case .router, .nas, .printer: self = .network
+            case .computer, .phone, .tablet, .watch: self = .personal
+            case .tv, .speaker, .console: self = .media
+            case .camera, .light, .plug, .smartHome: self = .smart
+            case .unknown: self = .other
             }
-            .map(Row.init)
-            .sorted(using: sortOrder)
+        }
+
+        var tint: Color {
+            switch self {
+            case .network: return Theme.brand
+            case .personal: return Theme.upload
+            case .media: return Theme.media
+            case .smart: return Theme.allowed
+            case .other: return .secondary
+            }
+        }
+    }
+
+    private var matching: [LANDevice] {
+        lan.devices.filter { d in
+            search.isEmpty || [d.name, d.detail, d.ip, d.mac ?? ""].contains { $0.localizedCaseInsensitiveContains(search) }
+        }
+        .sorted { a, b in
+            switch sort {
+            case .name:
+                let r = a.name.localizedStandardCompare(b.name)
+                if r != .orderedSame { return r == .orderedAscending }
+            case .latency:
+                let x = a.latency ?? .greatestFiniteMagnitude, y = b.latency ?? .greatestFiniteMagnitude
+                if x != y { return x < y }
+            case .address: break
+            }
+            return LANScanner.number(a.ip) < LANScanner.number(b.ip)
+        }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            SectionHeader(title: "Rete di casa", subtitle: "I dispositivi collegati alla tua rete e quanta banda usa la casa nel complesso.")
+        Page {
+            SectionIntro("I dispositivi collegati alla tua rete e quanta banda usa la casa nel complesso.")
             if !model.network.isConnected {
                 Notice(symbol: "wifi.slash", tint: Theme.warning, title: "Nessuna connessione",
                        detail: "Collegati alla rete di casa per vedere i dispositivi.") {}
@@ -44,7 +73,6 @@ struct HomeNetworkView: View {
                 if lan.devices.isEmpty && !lan.knownNetwork { intro } else { content }
             }
         }
-        .padding(24)
         .onAppear { lan.appear() }
         .onDisappear { lan.disappear() }
         .alert("Rinomina dispositivo", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { d in
@@ -76,13 +104,8 @@ struct HomeNetworkView: View {
 
     /// Rete mai analizzata: si parte solo su richiesta (potrebbe non essere la rete di casa).
     private var intro: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "wifi.router").font(.system(size: 38)).foregroundStyle(Theme.brand)
-            Text("Cerca i dispositivi di questa rete").font(.headline)
-            Text("DataLeash chiede a ogni indirizzo della rete se c'è qualcuno. Nessun dato esce dalla rete locale. Fallo solo sulla tua rete: la prossima volta partirà da sola quando apri questa sezione.\nLa prima volta macOS chiede il permesso di accedere alla rete locale.")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 440)
+        EmptyState(symbol: "wifi.router", title: "Cerca i dispositivi di questa rete",
+                   detail: "DataLeash chiede a ogni indirizzo della rete se c'è qualcuno. Nessun dato esce dalla rete locale. Fallo solo sulla tua rete: la prossima volta partirà da sola quando apri questa sezione.\nLa prima volta macOS chiede il permesso di accedere alla rete locale.") {
             Button { lan.scanNow() } label: {
                 if lan.scanning { HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Ricerca in corso…") } } else { Text("Cerca dispositivi") }
             }
@@ -90,33 +113,77 @@ struct HomeNetworkView: View {
             .controlSize(.large)
             .disabled(lan.scanning)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .card()
     }
 
     // MARK: - Contenuto
 
     @ViewBuilder private var content: some View {
+        let all = matching
+        let online = all.filter(\.online), offline = all.filter { !$0.online && (category == nil || Category($0.kind) == category) }
         houseCard
-        HStack(spacing: 14) {
-            Text(countText).font(.headline)
-            if lan.scanning {
-                ProgressView().controlSize(.small)
-            } else if let d = lan.lastScan {
-                Text("Aggiornato \(When.ago(d))").font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            Toggle("Mostra non collegati", isOn: $showOffline).toggleStyle(.checkbox)
-            TextField("Cerca", text: $search).textFieldStyle(.roundedBorder).frame(width: 140)
-            Button("Scansiona") { lan.scanNow() }.disabled(lan.scanning)
+        listHeader
+        filters(online)
+        ForEach(Category.allCases.filter { category == nil || category == $0 }) { c in
+            let items = online.filter { Category($0.kind) == c }
+            if !items.isEmpty { group(c.rawValue, items) }
         }
-        table
+        if online.allSatisfy({ category != nil && Category($0.kind) != category }) && offline.isEmpty {
+            Text(lan.scanning ? "Ricerca in corso…" : "Nessun dispositivo corrisponde.")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 80)
+        }
+        if !offline.isEmpty { offlineGroup(offline) }
         Toggle(isOn: $lan.notifyNew) {
-            Text("Avvisami quando si collega un dispositivo nuovo")
-            Text("Controlla questa rete ogni 15 minuti, anche a finestra chiusa. I telefoni che cambiano indirizzo privato possono risultare nuovi.")
-                .font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Avvisami quando si collega un dispositivo nuovo")
+                Text("Controlla questa rete ogni 15 minuti, anche a finestra chiusa. I telefoni che cambiano indirizzo privato possono risultare nuovi.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .toggleStyle(.checkbox)
+        .toggleStyle(TrailingSwitchStyle())
+        .card(padding: 14)
+    }
+
+    private var listHeader: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(countText).font(.title3.weight(.semibold))
+                Text(lan.scanning ? "Ricerca in corso…" : lan.lastScan.map { "Aggiornato \(When.ago($0))" } ?? " ")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+            .layoutPriority(1)
+            Spacer(minLength: 8)
+            SearchField(prompt: "Cerca", text: $search).frame(maxWidth: 200)
+            Menu {
+                Picker("Ordina per", selection: $sort) { ForEach(Sort.allCases) { Text($0.rawValue).tag($0) } }
+                    .pickerStyle(.inline)
+            } label: { Image(systemName: "arrow.up.arrow.down") }
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Ordina per \(sort.rawValue.lowercased())")
+                .accessibilityLabel("Ordina")
+            Button { lan.scanNow() } label: { Label("Aggiorna", systemImage: "arrow.clockwise") }
+                .disabled(lan.scanning)
+                .fixedSize()
+        }
+    }
+
+    private func filters(_ online: [LANDevice]) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Chip(title: "Tutti", count: online.count, selected: category == nil) { category = nil }
+                ForEach(Category.allCases) { c in
+                    let n = online.filter { Category($0.kind) == c }.count
+                    if n > 0 || category == c {
+                        Chip(title: c.rawValue, count: n, selected: category == c) { category = category == c ? nil : c }
+                    }
+                }
+            }
+            .padding(1)
+        }
     }
 
     private var countText: String {
@@ -124,10 +191,91 @@ struct HomeNetworkView: View {
         return n == 1 ? "1 dispositivo collegato" : "\(n) dispositivi collegati"
     }
 
+    private func group(_ title: String, _ items: [LANDevice]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline).foregroundStyle(.secondary)
+            grid(items)
+        }
+    }
+
+    private func offlineGroup(_ items: [LANDevice]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { withAnimation(.easeOut(duration: 0.15)) { showOffline.toggle() } } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).rotationEffect(.degrees(offlineOpen ? 90 : 0))
+                    Text("Non collegati").font(.headline)
+                    Text("\(items.count)").monospacedDigit()
+                }
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if offlineOpen { grid(items) }
+        }
+    }
+
+    /// Durante una ricerca i non collegati si vedono comunque.
+    private var offlineOpen: Bool { showOffline || !search.isEmpty }
+
+    private func grid(_ items: [LANDevice]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 10)], spacing: 10) {
+            ForEach(items) { tile($0) }
+        }
+    }
+
+    private func tile(_ d: LANDevice) -> some View {
+        HStack(spacing: 11) {
+            IconTile(symbol: d.kind.symbol, tint: d.online ? Category(d.kind).tint : .secondary, size: 36)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(d.name).fontWeight(.medium).truncationMode(.middle)
+                Text(d.detail).font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    Text(d.ip).monospacedDigit().foregroundStyle(.secondary).textSelection(.enabled)
+                    Spacer(minLength: 0)
+                    if d.online {
+                        if let w = d.wifi {
+                            Label(w ? "Wi-Fi" : "Cavo", systemImage: w ? "wifi" : "cable.connector")
+                                .labelStyle(TightLabelStyle())
+                                .foregroundStyle(.secondary)
+                        }
+                        latency(d)
+                    } else {
+                        Text("Visto \(When.ago(d.lastSeen))").foregroundStyle(.secondary)
+                    }
+                }
+                .font(.caption)
+            }
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Menu { actions(d) } label: { Image(systemName: "ellipsis") }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .tint(.secondary)
+                .frame(width: 20)
+                .accessibilityLabel("Opzioni per \(d.name)")
+        }
+        .card(padding: 11)
+        .opacity(d.online ? 1 : 0.7)
+        .contextMenu { actions(d) }
+        .help("\(d.name)\n\(d.mac.map { "Indirizzo fisico: \($0)\n" } ?? "")Visto la prima volta \(When.ago(d.firstSeen))")
+    }
+
+    @ViewBuilder private func latency(_ d: LANDevice) -> some View {
+        if let ms = d.latency {
+            Text(ms < 1 ? "<1 ms" : "\(Int(ms.rounded())) ms")
+                .monospacedDigit()
+                .fontWeight(.medium)
+                .foregroundStyle(ms >= 200 ? Theme.warning : Theme.allowed)
+                .help("Tempo di risposta dentro la rete di casa. I dispositivi in risparmio energetico rispondono più lentamente.")
+        }
+    }
+
+    // MARK: - Velocità della casa
+
     private var houseCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("Internet in questo momento", systemImage: "house").font(.headline)
+                Text("Internet in questo momento").font(.headline)
                 Spacer()
                 if let name = lan.routerName, lan.house != nil {
                     Text("Misurato da \(name)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -135,15 +283,13 @@ struct HomeNetworkView: View {
             }
             if let h = lan.house {
                 let mine = macRates
-                HStack(spacing: 0) {
-                    rates("Tutta la casa", h.rateIn, h.rateOut)
-                    Divider().frame(height: 44)
-                    rates("Questo Mac", mine.0, mine.1).padding(.leading, 16)
-                    Divider().frame(height: 44)
-                    rates("Altri dispositivi", max(0, h.rateIn - mine.0), max(0, h.rateOut - mine.1)).padding(.leading, 16)
+                HStack(alignment: .top, spacing: 24) {
+                    direction("Scaricamento", "arrow.down", Theme.download, total: h.rateIn, mac: mine.0)
+                    direction("Invio", "arrow.up", Theme.upload, total: h.rateOut, mac: mine.1)
                 }
                 Text("Valori indicativi: router e Mac misurano in momenti leggermente diversi. Il consumo di ogni singolo dispositivo non è visibile da qui.")
                     .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             } else if lan.router == .unsupported {
                 Text("Questo router non comunica la velocità totale. L'elenco dei dispositivi funziona comunque.")
                     .font(.callout).foregroundStyle(.secondary)
@@ -155,86 +301,40 @@ struct HomeNetworkView: View {
         .card()
     }
 
+    /// Totale della casa e, sotto, quanta parte è di questo Mac.
+    private func direction(_ title: String, _ symbol: String, _ color: Color, total: Double, mac: Double) -> some View {
+        let share = total > 0 ? min(mac / total, 1) : 0
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                IconTile(symbol: symbol, tint: color, size: 36)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(.caption).foregroundStyle(.secondary)
+                    Text(Bytes.rate(total)).font(.system(size: 24, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.7)
+                }
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(color.opacity(0.18))
+                    Capsule().fill(color).frame(width: share > 0 ? max(6, geo.size.width * share) : 0)
+                }
+            }
+            .frame(height: 6)
+            HStack {
+                Text("Questo Mac \(Bytes.rate(mac))")
+                Spacer(minLength: 4)
+                Text("Altri \(Bytes.rate(max(0, total - mac)))")
+            }
+            .font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .monospacedDigit()
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     /// Media degli ultimi secondi: il router aggiorna i suoi valori più lentamente del Mac.
     private var macRates: (Double, Double) {
         let s = model.rateHistory.suffix(3)
         guard !s.isEmpty else { return (0, 0) }
         return (s.map(\.bytesIn).reduce(0, +) / Double(s.count), s.map(\.bytesOut).reduce(0, +) / Double(s.count))
-    }
-
-    private func rates(_ title: String, _ i: Double, _ o: Double) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Label(Bytes.rate(i), systemImage: "arrow.down").foregroundStyle(Theme.download).font(.system(size: 16, weight: .semibold))
-            Label(Bytes.rate(o), systemImage: "arrow.up").foregroundStyle(Theme.upload).font(.callout)
-        }
-        .labelStyle(TightLabelStyle())
-        .monospacedDigit()
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var table: some View {
-        let rows = rows
-        return Table(rows, sortOrder: $sortOrder) {
-            TableColumn("Dispositivo", value: \.name) { row in
-                HStack(spacing: 10) {
-                    Image(systemName: row.device.kind.symbol)
-                        .font(.system(size: 15))
-                        .foregroundStyle(row.device.online ? Theme.brand : Color.secondary)
-                        .frame(width: 24)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(row.device.name).lineLimit(1)
-                        Text(row.device.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
-                .frame(height: 32)
-                .opacity(row.device.online ? 1 : 0.6)
-                .contextMenu { actions(row.device) }
-            }
-            .width(min: 200, ideal: 290)
-            TableColumn("Indirizzo", value: \.ipNumber) { row in
-                Text(row.device.ip).monospacedDigit().foregroundStyle(.secondary).textSelection(.enabled)
-                    .help(row.device.mac.map { "Indirizzo fisico: \($0)" } ?? "")
-            }
-            .width(min: 100, ideal: 115)
-            TableColumn("Risposta", value: \.latency) { row in latency(row.device) }
-                .width(min: 70, ideal: 80)
-            TableColumn("Stato", value: \.order) { row in
-                HStack(spacing: 6) {
-                    Circle().fill(row.device.online ? Theme.allowed : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
-                    Text(row.device.online ? (row.device.wifi.map { $0 ? "Wi-Fi" : "Cavo" } ?? "Collegato") : When.ago(row.device.lastSeen)).foregroundStyle(.secondary).lineLimit(1)
-                }
-                .help("Visto la prima volta \(When.ago(row.device.firstSeen)). Quando un dispositivo si scollega può volerci qualche minuto prima di vederlo qui.")
-            }
-            .width(min: 95, ideal: 110)
-            TableColumn("") { row in
-                Menu { actions(row.device) } label: { Image(systemName: "ellipsis") }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .frame(width: 22)
-                    .accessibilityLabel("Opzioni per \(row.device.name)")
-            }
-            .width(28)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.hairline))
-        .overlay {
-            if rows.isEmpty { Text(lan.scanning ? "Ricerca in corso…" : "Nessun dispositivo corrisponde.").foregroundStyle(.secondary) }
-        }
-    }
-
-    @ViewBuilder private func latency(_ d: LANDevice) -> some View {
-        if let ms = d.latency {
-            Text(ms < 1 ? "<1 ms" : "\(Int(ms.rounded())) ms")
-                .monospacedDigit()
-                .foregroundStyle(ms >= 200 ? Theme.warning : .primary)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .help("Tempo di risposta dentro la rete di casa. I dispositivi in risparmio energetico rispondono più lentamente.")
-        } else {
-            Text("—").foregroundStyle(.tertiary)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .help(d.isThisMac || !d.online ? "" : "È collegato, ma non risponde alle richieste di misura.")
-        }
     }
 
     @ViewBuilder private func actions(_ d: LANDevice) -> some View {

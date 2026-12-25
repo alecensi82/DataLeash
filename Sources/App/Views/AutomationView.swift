@@ -4,62 +4,73 @@ struct AutomationView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                SectionHeader(title: "Automazione",
-                              subtitle: "DataLeash si accende da sola quando ti colleghi alle reti che scegli, per esempio l'hotspot del telefono.")
+        Page {
+            SectionIntro("DataLeash si accende da sola quando ti colleghi alle reti che scegli, per esempio l'hotspot del telefono.")
 
-                GroupBox {
-                    HStack(spacing: 18) {
-                        status("Rete", model.network.isConnected ? model.network.interfaceLabel : "Nessuna", "network")
-                        status("Wi-Fi", model.network.ssid ?? "—", "wifi")
-                        status("A consumo", model.network.isExpensive ? "Sì" : "No", "personalhotspot")
-                        status("Dati ridotti", model.network.isConstrained ? "Sì" : "No", "tortoise")
-                        Spacer()
-                    }
-                        } label: {
-                    Text("Rete attuale")
+            GroupBox {
+                AdaptiveCards(minWidth: 110) {
+                    status("Rete", model.network.isConnected ? model.network.interfaceLabel : "Nessuna", "network")
+                    status("Wi-Fi", model.network.ssid ?? "—", "wifi")
+                    status("A consumo", model.network.isExpensive ? "Sì" : "No", "personalhotspot")
+                    status("Dati ridotti", model.network.isConstrained ? "Sì" : "No", "tortoise")
                 }
-
-                if model.settings.rules.contains(where: { $0.condition == .ssid }) && !model.network.locationAuthorized {
-                    HStack {
-                        Image(systemName: "location.slash").foregroundStyle(Theme.warning)
-                        Text("Per leggere il nome della rete Wi-Fi macOS richiede il permesso di localizzazione.")
-                        Spacer()
-                        Button("Concedi permesso") { model.network.requestLocationPermission() }
-                    }
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).fill(Theme.warning.opacity(0.10)))
-                }
-
-                ForEach($model.settings.rules) { $rule in
-                    RuleEditor(rule: $rule, matches: model.ruleMatches(rule)) {
-                        model.settings.rules.removeAll { $0.id == rule.id }
-                    }
-                }
-
-                Button {
-                    model.settings.rules.append(AutoRule(profileID: model.settings.currentProfileID))
-                } label: {
-                    Label("Aggiungi regola", systemImage: "plus.circle.fill")
-                }
-
-                Toggle("Spegni DataLeash quando la rete non corrisponde più", isOn: $model.settings.autoOff)
-                Text("Le regole vengono valutate in ordine a ogni cambio di rete. Se spegni DataLeash a mano, resta spenta fino al prossimo cambio di rete.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-
-                Button("Valuta adesso") { model.evaluateAutomation() }
+            } label: {
+                Text("Rete attuale")
             }
-            .padding(24)
+
+            if model.settings.rules.contains(where: { $0.condition == .ssid }) && !model.network.locationAuthorized {
+                Notice(symbol: "location.slash", tint: Theme.warning, title: "Serve il permesso di localizzazione",
+                       detail: "macOS lo richiede per leggere il nome della rete Wi-Fi.") {
+                    Button("Concedi permesso") { model.network.requestLocationPermission() }
+                }
+            }
+
+            ForEach($model.settings.rules) { $rule in
+                RuleEditor(rule: $rule, matches: model.ruleMatches(rule)) {
+                    model.settings.rules.removeAll { $0.id == rule.id }
+                }
+            }
+
+            if model.settings.rules.isEmpty {
+                EmptyState(symbol: "wand.and.stars", title: "Nessuna regola",
+                           detail: "Crea una regola e DataLeash si accenderà da sola, per esempio quando usi il telefono in hotspot.") {
+                    Button("Crea la prima regola", action: addRule).buttonStyle(.borderedProminent).controlSize(.large)
+                }
+            } else {
+                HStack {
+                    Button(action: addRule) { Label("Aggiungi regola", systemImage: "plus") }
+                    Button("Valuta adesso") { model.evaluateAutomation() }
+                }
+            }
+
+            Toggle(isOn: $model.settings.autoOff) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Spegni DataLeash quando la rete non corrisponde più")
+                    Text("Le regole vengono valutate in ordine a ogni cambio di rete. Se spegni DataLeash a mano, resta spenta fino al prossimo cambio di rete.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .toggleStyle(TrailingSwitchStyle())
+            .card(padding: 14)
         }
     }
 
+    private func addRule() {
+        model.settings.rules.append(AutoRule(profileID: model.settings.currentProfileID))
+    }
+
     private func status(_ title: String, _ value: String, _ symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Label(title, systemImage: symbol).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.callout.weight(.medium))
+        HStack(spacing: 9) {
+            IconTile(symbol: symbol, size: 30)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.caption).foregroundStyle(.secondary)
+                Text(value).font(.callout.weight(.medium))
+            }
+            .lineLimit(1)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

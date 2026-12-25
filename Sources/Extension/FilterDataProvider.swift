@@ -17,12 +17,14 @@ final class FilterDataProvider: NEFilterDataProvider {
             if let error {
                 self?.log.error("apply(settings) fallito: \(error.localizedDescription, privacy: .public)")
             }
+            self?.engine.setFiltering(error == nil)
             completionHandler(error)
         }
     }
 
     override func stopFilter(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
         log.notice("stopFilter reason=\(reason.rawValue, privacy: .public)")
+        engine.setFiltering(false)
         engine.flush()
         completionHandler()
     }

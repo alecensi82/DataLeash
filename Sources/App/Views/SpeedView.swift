@@ -6,14 +6,11 @@ struct SpeedView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                SectionHeader(title: "Velocità", subtitle: "Quanto sta usando la rete adesso e quanto è veloce la tua connessione.")
-                LiveSpeedCard()
-                SpeedTestCard(tester: model.speedTester)
-                SpeedHistoryCard(tester: model.speedTester)
-            }
-            .padding(24)
+        Page {
+            SectionIntro("Quanto sta usando la rete adesso e quanto è veloce la tua connessione.")
+            LiveSpeedCard()
+            SpeedTestCard(tester: model.speedTester)
+            SpeedHistoryCard(tester: model.speedTester)
         }
     }
 }

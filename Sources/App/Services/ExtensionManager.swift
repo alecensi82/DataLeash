@@ -111,7 +111,9 @@ final class ExtensionManager: NSObject, ObservableObject, OSSystemExtensionReque
                 guard let self else { return }
                 if let loadError { self.log.error("load: \(loadError.localizedDescription, privacy: .public)") }
                 if enabled {
-                    let config = (manager.providerConfiguration) ?? NEFilterProviderConfiguration()
+                    // Sempre nuova: quella salvata ricorda la firma dell'estensione con cui è nata e, se
+                    // la firma cambia, al riavvio del Mac macOS rifiuta di avviare il filtro.
+                    let config = NEFilterProviderConfiguration()
                     config.filterSockets = true
                     config.filterPackets = false
                     config.filterDataProviderBundleIdentifier = self.filterBundleID

@@ -90,6 +90,9 @@ struct FilterReport: Codable {
     var apps: [String: AppReport] = [:]
     var openFlows = 0
     var deepInspection = false
+    /// macOS ha avviato il filtraggio? L'estensione può rispondere anche quando non filtra nulla.
+    /// nil = estensioni fino alla 1.5, che non lo dicono.
+    var filtering: Bool?
 
     var isEmpty: Bool { apps.isEmpty }
 

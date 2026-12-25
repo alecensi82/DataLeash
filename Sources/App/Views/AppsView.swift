@@ -46,8 +46,7 @@ struct AppsView: View {
     var body: some View {
         let rows = rows
         VStack(alignment: .leading, spacing: 16) {
-            SectionHeader(title: "App",
-                          subtitle: "Quando DataLeash è accesa, usano la rete solo le app consentite nel profilo «\(model.currentProfile?.name ?? "")».")
+            SectionIntro("Quando DataLeash è accesa, usano la rete solo le app consentite nel profilo «\(model.currentProfile?.name ?? "")».")
             HStack(spacing: 14) {
                 Picker("Mostra", selection: $filter) {
                     ForEach(Filter.allCases) { Text($0.label).tag($0) }
@@ -57,32 +56,35 @@ struct AppsView: View {
                 .fixedSize()
                 Toggle("Servizi di sistema", isOn: $model.settings.showSystemProcesses)
                     .toggleStyle(.checkbox)
+                    .fixedSize()
                 Spacer()
-                TextField("Cerca app", text: $search)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 200)
+                SearchField(prompt: "Cerca app", text: $search).frame(maxWidth: 200)
             }
+            // Le celle ricevono il modello in modo esplicito: passando da una sezione all'altra la
+            // tabella può crearle prima di ereditarlo, e l'app si chiuderebbe.
+            // Altezza lasciata alla finestra: l'elenco scorre al suo interno.
             Table(rows, sortOrder: $sortOrder) {
                 TableColumn("App", value: \.name) { row in
                     HStack(spacing: 10) {
-                        AppIconView(key: row.app.key, size: 24)
+                        AppIconView(key: row.app.key, size: 28)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(row.app.name).lineLimit(1)
                             AppStatusText(app: row.app).font(.caption).monospacedDigit().lineLimit(1)
                         }
                     }
-                    .frame(height: 32)
+                    .frame(height: 38)
                     .help(AppCatalog.shared.path(for: row.app.key) ?? row.app.key)
+                    .environmentObject(model)
                 }
-                .width(min: 200, ideal: 300)
+                .width(min: 150, ideal: 200)
                 TableColumn("Oggi", value: \.today) { row in amount(row.today) }
-                    .width(min: 70, ideal: 85)
+                    .width(min: 60, ideal: 72)
                 TableColumn("30 giorni", value: \.month) { row in amount(row.month) }
-                    .width(min: 70, ideal: 85)
+                    .width(min: 66, ideal: 76)
                 TableColumn("Ultimo blocco", value: \.blocked) { row in
                     Text(row.app.lastBlocked.map(When.ago) ?? "—").foregroundStyle(.secondary).lineLimit(1)
                 }
-                .width(min: 90, ideal: 120)
+                .width(min: 80, ideal: 100)
                 TableColumn("Consenti") { row in
                     HStack(spacing: 6) {
                         RuleSwitch(key: row.app.key, name: row.app.name)
@@ -98,6 +100,7 @@ struct AppsView: View {
                         .frame(width: 22)
                         .accessibilityLabel("Altre opzioni per \(row.app.name)")
                     }
+                    .environmentObject(model)
                 }
                 .width(74)
             }
@@ -110,7 +113,9 @@ struct AppsView: View {
                 }
             }
         }
-        .padding(24)
+        .padding(.horizontal, 24)
+        .padding(.top, 12)
+        .padding(.bottom, 20)
     }
 
     private func amount(_ v: Int64) -> some View {

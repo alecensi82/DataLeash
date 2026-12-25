@@ -5,26 +5,23 @@ struct OverviewView: View {
     @Binding var section: MainSection?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                hero
-                HealthBanner()
-                cards
-                if model.isActive && model.currentProfile?.allowed.isEmpty == true {
-                    Notice(symbol: "info.circle.fill", tint: Theme.brand, title: "Nessuna app è consentita",
-                           detail: "Con questo profilo la rete è bloccata per tutte le app.") {
-                        Button("Scegli le app") { section = .apps }
-                    }
-                }
-                HStack(alignment: .top, spacing: 16) {
-                    topApps
-                    VStack(spacing: 16) {
-                        networkBox
-                        recentlyBlocked
-                    }
+        Page {
+            hero
+            HealthBanner()
+            cards
+            if model.isActive && model.currentProfile?.allowed.isEmpty == true {
+                Notice(symbol: "info.circle.fill", tint: Theme.brand, title: "Nessuna app è consentita",
+                       detail: "Con questo profilo la rete è bloccata per tutte le app.") {
+                    Button("Scegli le app") { section = .apps }
                 }
             }
-            .padding(24)
+            HStack(alignment: .top, spacing: 16) {
+                topApps
+                VStack(spacing: 16) {
+                    networkBox
+                    recentlyBlocked
+                }
+            }
         }
     }
 
@@ -46,9 +43,17 @@ struct OverviewView: View {
                         .foregroundStyle(Theme.brand)
                 }
             }
-            Spacer()
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 4) {
+                Text("Adesso").font(.caption).foregroundStyle(.secondary)
+                LiveRates().font(.callout.weight(.medium))
+            }
         }
-        .card(padding: 18)
+        .padding(20)
+        .background(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous)
+            .fill(LinearGradient(colors: [(model.isActive ? Theme.allowed : Color.secondary).opacity(0.16), .clear],
+                                 startPoint: .leading, endPoint: .trailing)))
+        .modifier(CardBackground())
     }
 
     // MARK: - Schede
@@ -56,15 +61,15 @@ struct OverviewView: View {
     private var cards: some View {
         let plan = model.planTotal
         let fmt = DateFormatter.localizedString(from: model.billingPeriodStart(), dateStyle: .medium, timeStyle: .none)
-        return HStack(alignment: .top, spacing: 12) {
+        return AdaptiveCards {
             StatCard(title: "Sessione",
                      value: model.session.start == nil ? "—" : Bytes.format(model.session.total.total),
                      subtitle: model.session.start.map { "Dal \(DateFormatter.localizedString(from: $0, dateStyle: .short, timeStyle: .short))" } ?? "Parte quando accendi DataLeash",
-                     symbol: "timer", tint: .secondary)
+                     symbol: "timer", tint: Theme.allowed)
             StatCard(title: "Oggi",
                      value: Bytes.format(model.todayTotal.total),
                      subtitle: "↓ \(Bytes.short(model.todayTotal.bytesIn))  ↑ \(Bytes.short(model.todayTotal.bytesOut))",
-                     symbol: "calendar", tint: .secondary)
+                     symbol: "calendar")
             StatCard(title: "Operatore attuale",
                      value: model.currentOperator?.displayName ?? (model.operatorLookupRunning ? "Rilevamento…" : "—"),
                      subtitle: model.currentOperator.map { op in
@@ -72,7 +77,7 @@ struct OverviewView: View {
                         return "Oggi \(Bytes.short(model.operatorTotal(op.id, period: .today).total)) · \(op.planEnabled ? "periodo" : "mese") \(Bytes.short(p))" + (op.limitBytes > 0 ? " su \(Bytes.short(op.limitBytes))" : "")
                      } ?? "Sezione Operatori",
                      symbol: model.currentOperator?.symbol ?? "antenna.radiowaves.left.and.right",
-                     tint: .secondary,
+                     tint: Theme.upload,
                      progress: model.currentOperator.flatMap { op in op.limitBytes > 0 ? Double(model.operatorPeriodTotal(op).total) / Double(op.limitBytes) : nil })
             StatCard(title: model.settings.planEnabled ? "Piano dati" : "Questo mese",
                      value: Bytes.format(plan.total),
@@ -80,10 +85,9 @@ struct OverviewView: View {
                         ? "su \(Bytes.format(model.settings.limitBytes)) · dal \(fmt)"
                         : "Dal \(fmt) · nessun limite",
                      symbol: "simcard",
-                     tint: .secondary,
+                     tint: Theme.media,
                      progress: model.settings.limitBytes > 0 ? Double(plan.total) / Double(model.settings.limitBytes) : nil)
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: - App più attive
@@ -110,7 +114,7 @@ struct OverviewView: View {
                             }
                             .font(.callout)
                             GeometryReader { geo in
-                                Capsule().fill(Theme.brand)
+                                Capsule().fill(Theme.brand.gradient)
                                     .frame(width: max(3, geo.size.width * CGFloat(Double(counter.total) / Double(max(maxValue, 1)))))
                             }
                             .frame(height: 4)
@@ -151,7 +155,7 @@ struct OverviewView: View {
         } label: {
             Label("Rete", systemImage: "network")
         }
-        .frame(width: 300)
+        .frame(width: 270)
     }
 
     private func row(_ title: String, _ value: String) -> some View {
@@ -190,6 +194,6 @@ struct OverviewView: View {
         } label: {
             Label("Bloccate di recente", systemImage: "hand.raised")
         }
-        .frame(width: 300)
+        .frame(width: 270)
     }
 }

@@ -126,7 +126,13 @@ final class LANMonitor: ObservableObject {
         }
     }
 
+    /// L'analisi va sempre fino in fondo: se si interrompesse uscendo dalla sezione, le richieste al router
+    /// fallirebbero e verrebbero salvati dati incompleti.
     private func scan() async {
+        await Task { await performScan() }.value
+    }
+
+    private func performScan() async {
         guard !scanning, allowed, let lan, let key else { return }
         let g = generation
         scanning = true
@@ -192,17 +198,19 @@ final class LANMonitor: ObservableObject {
         for id in known.keys { known[id]?.online = false; known[id]?.latency = nil }
         let now = Date()
         var new: [LANDevice] = []
+        // Se il router non risponde mancano gli indirizzi fisici: vale l'ultimo dispositivo visto a quell'indirizzo.
+        let lastAt = Dictionary(known.values.filter { $0.mac != nil }.map { ($0.ip, $0) }) { $0.lastSeen > $1.lastSeen ? $0 : $1 }
         // Il router per primo: se ha più indirizzi resta quello principale.
         for ip in present.sorted(by: { ($0 != lan.gateway ? 1 : 0, LANScanner.number($0)) < ($1 != lan.gateway ? 1 : 0, LANScanner.number($1)) }) {
-            let mac = ip == lan.ip ? lan.mac : table[ip]?.mac
+            let mac = ip == lan.ip ? lan.mac : table.isEmpty ? lastAt[ip]?.mac : table[ip]?.mac
             let id = mac ?? ip
             if known[id]?.online == true { continue }
             var d = known[id] ?? LANDevice(id: id, ip: ip)
             var isNew = known[id] == nil
-            // Prima era conosciuto solo per IP: conserva nome scelto e data.
-            if mac != nil, isNew, let old = known.removeValue(forKey: ip) {
-                d.customName = old.customName
-                d.firstSeen = old.firstSeen
+            // Prima era conosciuto solo per IP: conserva nome scelto e data, ed evita il doppione.
+            if mac != nil, let old = known.removeValue(forKey: ip) {
+                d.customName = d.customName ?? old.customName
+                d.firstSeen = min(d.firstSeen, old.firstSeen)
                 isNew = false
             }
             let b = bonjour.info[ip], u = descriptions[ip]
@@ -213,7 +221,7 @@ final class LANMonitor: ObservableObject {
             d.lastSeen = now
             d.latency = ip == lan.ip ? nil : replies[ip]
             d.isThisMac = ip == lan.ip
-            d.wifi = table[ip]?.wifi
+            d.wifi = table[ip]?.wifi ?? (table.isEmpty ? d.wifi : nil)
             d.vendor = LANIdentifier.vendor(mac: mac) ?? LANIdentifier.cleanVendor(u?.manufacturer) ?? d.vendor
             if d.isThisMac {
                 d.autoName = Host.current().localizedName ?? "Questo Mac"
