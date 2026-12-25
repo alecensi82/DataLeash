@@ -5,6 +5,11 @@ struct DataLeashApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel.shared
 
+    private func showSettings() {
+        model.requestedSection = .settings
+        model.openMainWindow()
+    }
+
     var body: some Scene {
         MenuBarExtra {
             MenuBarView()
@@ -22,6 +27,17 @@ struct DataLeashApp: App {
         }
         .defaultSize(width: 980, height: 660)
         .windowResizability(.contentMinSize)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Cerca aggiornamenti…") {
+                    showSettings()
+                    Task { await model.updater.check() }
+                }
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Impostazioni…", action: showSettings).keyboardShortcut(",")
+            }
+        }
     }
 }
 

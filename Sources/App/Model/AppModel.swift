@@ -493,6 +493,14 @@ final class AppModel: ObservableObject {
         return p?.allowed.contains(key) ?? false
     }
 
+    /// App che restano in rete con il profilo in uso, comprese quelle consentite per un tempo limitato.
+    var allowedCount: Int {
+        let allowed = currentProfile?.allowed ?? []
+        return allowed.count + settings.tempAllowed.keys.filter { !allowed.contains($0) && temporaryExpiry($0) != nil }.count
+    }
+
+    var allowedCountText: String { allowedCount == 1 ? "1 app consentita" : "\(allowedCount) app consentite" }
+
     func setAllowed(_ key: String, _ allowed: Bool, in profileID: UUID? = nil) {
         guard let id = profileID ?? settings.currentProfileID,
               let index = settings.profiles.firstIndex(where: { $0.id == id }) else { return }

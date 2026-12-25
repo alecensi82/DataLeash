@@ -9,7 +9,7 @@ struct LimitsView: View {
 
             if model.limitBlocking || model.limitOverrideActive {
                 Notice(symbol: model.limitBlocking ? "hand.raised.fill" : "lock.open",
-                       tint: model.limitBlocking ? Theme.blocked : Theme.warning,
+                       tint: model.limitBlocking ? Theme.blocked : Theme.warningFill,
                        title: model.limitBlocking ? "Un limite è stato superato: tutte le app sono bloccate" : "Blocco per limite sospeso fino a domani") {
                     if model.limitBlocking {
                         Button("Sblocca fino a domani") { model.overrideLimitsUntilTomorrow() }
@@ -55,6 +55,8 @@ struct LimitEditor: View {
 
     @State private var amountText = ""
     @State private var unit: Unit = .gb
+    @State private var problem: String?
+    @FocusState private var editing: Bool
 
     enum Unit: String, CaseIterable, Identifiable {
         case mb = "MB", gb = "GB"
@@ -77,6 +79,7 @@ struct LimitEditor: View {
                     TextField("Quantità", text: $amountText)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 80)
+                        .focused($editing)
                         .onSubmit(apply)
                     Picker("", selection: $unit) {
                         ForEach(Unit.allCases) { Text($0.rawValue).tag($0) }
@@ -85,8 +88,13 @@ struct LimitEditor: View {
                     .frame(width: 70)
                     .onChange(of: unit) { _ in apply() }
                     Spacer()
-                    Button(role: .destructive, action: onDelete) { Image(systemName: "trash") }
-                        .buttonStyle(.borderless)
+                    DeleteButton(label: "Elimina limite", question: "Eliminare questo limite?",
+                                 message: "Non riceverai più avvisi per questa soglia. I consumi registrati restano.", action: onDelete)
+                }
+                if let problem {
+                    Label("\(problem) Resta valido \(Bytes.format(limit.bytes)).", systemImage: "exclamationmark.circle.fill")
+                        .font(Theme.status)
+                        .foregroundStyle(Theme.blocked)
                 }
                 HStack(spacing: 18) {
                     Stepper("Avviso al \(limit.warnPercent)%", value: $limit.warnPercent, in: 10...99, step: 5)
@@ -94,7 +102,7 @@ struct LimitEditor: View {
                 }
                 HStack {
                     ProgressView(value: min(progress, 1))
-                        .tint(progress >= 1 ? Theme.blocked : (progress * 100 >= Double(limit.warnPercent) ? Theme.warning : Theme.brand))
+                        .tint(progress >= 1 ? Theme.blocked : (progress * 100 >= Double(limit.warnPercent) ? Theme.warningFill : Theme.brand))
                     Text("\(Bytes.format(used)) su \(Bytes.format(limit.bytes))")
                         .font(.caption)
                         .monospacedDigit()
@@ -104,7 +112,17 @@ struct LimitEditor: View {
         }
         .onAppear(perform: syncText)
         .onChange(of: amountText) { _ in apply() }
+        .onChange(of: editing) { on in if !on && problem != nil { syncText() } }
         .onChange(of: limit) { _ in model.checkLimits() }
+    }
+
+    /// Legge i numeri all'italiana: la virgola separa i decimali e «1.000» vale mille. «1.5» resta uno e mezzo.
+    static func parse(_ text: String) -> Double? {
+        var t = text.trimmingCharacters(in: .whitespaces)
+        if t.contains(",") || t.range(of: #"^\d{1,3}(\.\d{3})+$"#, options: .regularExpression) != nil {
+            t = t.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".")
+        }
+        return t.range(of: #"^\d*\.?\d*$"#, options: .regularExpression) != nil ? Double(t) : nil
     }
 
     private func syncText() {
@@ -114,12 +132,19 @@ struct LimitEditor: View {
             unit = .mb
         }
         let value = Double(limit.bytes) / unit.multiplier
-        amountText = value == value.rounded() ? String(Int(value)) : String(format: "%.2f", value)
+        amountText = value == value.rounded() ? String(Int(value)) : String(format: "%.2f", locale: .current, value)
     }
 
     private func apply() {
-        let normalized = amountText.replacingOccurrences(of: ",", with: ".")
-        guard let value = Double(normalized), value > 0 else { return }
+        guard let value = Self.parse(amountText), value > 0 else {
+            problem = "Scrivi un numero maggiore di zero, per esempio 1,5."
+            return
+        }
+        guard value <= 1_000_000 else {
+            problem = "Numero troppo grande."
+            return
+        }
+        problem = nil
         let bytes = Int64(value * unit.multiplier)
         if bytes != limit.bytes { limit.bytes = bytes }
     }

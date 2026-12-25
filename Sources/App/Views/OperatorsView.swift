@@ -182,7 +182,7 @@ struct OperatorCard: View {
                     if op.limitBytes > 0 {
                         let progress = Double(periodTotal.total) / Double(op.limitBytes)
                         ProgressView(value: min(progress, 1))
-                            .tint(progress >= 1 ? Theme.blocked : (progress > 0.8 ? Theme.warning : Theme.brand))
+                            .tint(progress >= 1 ? Theme.blocked : (progress > 0.8 ? Theme.warningFill : Theme.brand))
                             .frame(width: 140)
                         Text("\(Int(progress * 100))% · restano \(Bytes.short(max(op.limitBytes - periodTotal.total, 0)))")
                             .font(.caption)

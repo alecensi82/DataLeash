@@ -19,7 +19,7 @@ struct AutomationView: View {
             }
 
             if model.settings.rules.contains(where: { $0.condition == .ssid }) && !model.network.locationAuthorized {
-                Notice(symbol: "location.slash", tint: Theme.warning, title: "Serve il permesso di localizzazione",
+                Notice(symbol: "location.slash", tint: Theme.warningFill, title: "Serve il permesso di localizzazione",
                        detail: "macOS lo richiede per leggere il nome della rete Wi-Fi.") {
                     Button("Concedi permesso") { model.network.requestLocationPermission() }
                 }
@@ -94,13 +94,11 @@ struct RuleEditor: View {
                     Spacer()
                     if matches {
                         Label("Corrisponde ora", systemImage: "checkmark.circle.fill")
-                            .font(.caption)
+                            .font(Theme.status)
                             .foregroundStyle(Theme.allowed)
                     }
-                    Button(role: .destructive, action: onDelete) {
-                        Image(systemName: "trash")
-                    }
-                    .buttonStyle(.borderless)
+                    DeleteButton(label: "Elimina regola", question: "Eliminare questa regola?",
+                                 message: "DataLeash non si accenderà più da sola in questo caso.", action: onDelete)
                 }
                 if rule.condition == .ssid {
                     HStack {
@@ -111,6 +109,11 @@ struct RuleEditor: View {
                                 rule.ssid = rule.ssid.isEmpty ? ssid : rule.ssid + ", " + ssid
                             }
                         }
+                    }
+                    if rule.ssidList.isEmpty {
+                        Label("Aggiungi almeno una rete: senza nome la regola non può scattare.", systemImage: "exclamationmark.circle.fill")
+                            .font(Theme.status)
+                            .foregroundStyle(Theme.warning)
                     }
                 }
                 Picker("Con il profilo", selection: $rule.profileID) {

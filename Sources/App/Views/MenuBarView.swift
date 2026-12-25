@@ -15,6 +15,10 @@ struct MenuBarView: View {
                     .padding(.horizontal, 14)
                     .padding(.bottom, 12)
             }
+            NoAppsNotice(compact: true) { open(.apps) }
+                .controlSize(.small)
+                .padding(.horizontal, 14)
+                .padding(.bottom, model.allowedCount == 0 ? 12 : 0)
             usage
                 .padding(.horizontal, 14)
                 .padding(.bottom, 12)
@@ -38,7 +42,7 @@ struct MenuBarView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.isActive ? "DataLeash è accesa" : "DataLeash è spenta")
                     .font(.headline)
-                Text(model.isActive ? "Blocca le app non consentite" : "Nessuna app è bloccata")
+                Text(model.isActive ? model.allowedCountText : "Nessuna app è bloccata")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -111,7 +115,7 @@ struct MenuBarView: View {
             if limit > 0 {
                 let p = Double(value) / Double(limit)
                 ProgressView(value: min(p, 1))
-                    .tint(p >= 1 ? Theme.blocked : p >= 0.8 ? Theme.warning : Theme.brand)
+                    .tint(p >= 1 ? Theme.blocked : p >= 0.8 ? Theme.warningFill : Theme.brand)
                 Text("su \(Bytes.short(limit))").font(.caption2).foregroundStyle(.secondary)
             }
         }
@@ -159,7 +163,7 @@ struct MenuBarView: View {
                 Text(model.isActive ? "Consumi della sessione" : "Consumi di oggi")
                 Spacer()
                 Text("Consenti")
-                    .padding(.trailing, 28)
+                    .padding(.trailing, 33)
                     .help("Quando DataLeash è accesa, solo queste app possono usare la rete.")
             }
             .font(.caption)
@@ -214,7 +218,7 @@ struct MenuBarView: View {
                 Spacer()
                 Text(Bytes.short(services.reduce(Int64(0)) { $0 + (counters[$1.key]?.total ?? 0) }))
                     .monospacedDigit()
-                    .padding(.trailing, 72)
+                    .padding(.trailing, 78)
             }
             .font(.callout.weight(.medium))
             .foregroundStyle(.secondary)
@@ -319,7 +323,7 @@ struct MenuAppRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(app.name).lineLimit(1).truncationMode(.middle)
                 AppStatusText(app: app)
-                    .font(.system(size: 10.5))
+                    .font(Theme.status)
                     .monospacedDigit()
                     .lineLimit(1)
             }
@@ -330,16 +334,7 @@ struct MenuAppRow: View {
                 .monospacedDigit()
                 .fixedSize()
             RuleSwitch(key: app.key, name: app.name)
-            Menu {
-                TemporaryAllowMenu(key: app.key)
-            } label: {
-                Image(systemName: "ellipsis")
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .frame(width: 22)
-            .opacity(hovering ? 1 : 0.5)
-            .accessibilityLabel("Altre opzioni per \(app.name)")
+            MoreMenu(label: "Altre opzioni per \(app.name)") { TemporaryAllowMenu(key: app.key) }
         }
         .padding(.horizontal, 14)
         .frame(height: 38)

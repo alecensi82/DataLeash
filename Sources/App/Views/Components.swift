@@ -6,10 +6,13 @@ enum Theme {
     static let brand = dynamic(light: (0.13, 0.36, 0.78), dark: (0.42, 0.65, 1.0))
     /// Fondo dei pulsanti principali, con testo bianco sopra.
     static let brandFill = dynamic(light: (0.13, 0.36, 0.78), dark: (0.20, 0.44, 0.88))
-    static let allowed = dynamic(light: (0.10, 0.56, 0.33), dark: (0.28, 0.80, 0.50))
-    static let blocked = dynamic(light: (0.80, 0.20, 0.20), dark: (1.0, 0.45, 0.42))
-    static let warning = dynamic(light: (0.76, 0.43, 0.02), dark: (1.0, 0.72, 0.28))
-    static let download = dynamic(light: (0.13, 0.45, 0.86), dark: (0.40, 0.68, 1.0))
+    static let allowed = dynamic(light: (0.05, 0.44, 0.25), dark: (0.28, 0.80, 0.50))
+    /// Fondi e simboli (interruttori, pallini, avvisi): più vivaci dei testi, che devono restare leggibili.
+    static let allowedFill = dynamic(light: (0.10, 0.56, 0.33), dark: (0.28, 0.80, 0.50))
+    static let warningFill = dynamic(light: (0.76, 0.43, 0.02), dark: (1.0, 0.72, 0.28))
+    static let blocked = dynamic(light: (0.74, 0.16, 0.16), dark: (1.0, 0.45, 0.42))
+    static let warning = dynamic(light: (0.60, 0.32, 0.0), dark: (1.0, 0.72, 0.28))
+    static let download = dynamic(light: (0.08, 0.38, 0.77), dark: (0.40, 0.68, 1.0))
     static let upload = dynamic(light: (0.50, 0.30, 0.80), dark: (0.74, 0.60, 1.0))
 
     static let media = dynamic(light: (0.80, 0.36, 0.10), dark: (1.0, 0.62, 0.38))
@@ -18,6 +21,8 @@ enum Theme {
     static let card = dynamic(light: (1, 1, 1), dark: (0.165, 0.172, 0.19))
     static let hairline = Color.primary.opacity(0.09)
     static let radius: CGFloat = 14
+    /// Testi di stato colorati: il più piccolo ancora comodo da leggere.
+    static let status = Font.system(size: 11)
 
     private static func dynamic(light: (Double, Double, Double), dark: (Double, Double, Double)) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -121,6 +126,78 @@ struct Chip: View {
     }
 }
 
+/// Menu «…» di una riga: l'icona è piccola, l'area cliccabile no.
+struct MoreMenu<Content: View>: View {
+    let label: String
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        Menu(content: content) {
+            Image(systemName: "ellipsis")
+                .foregroundStyle(.secondary)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(label)
+    }
+}
+
+/// Cestino di una scheda: chiede sempre conferma.
+struct DeleteButton: View {
+    let label: String
+    let question: String
+    let message: String
+    let action: () -> Void
+    @State private var confirm = false
+
+    var body: some View {
+        Button { confirm = true } label: {
+            Image(systemName: "trash")
+                .foregroundStyle(.secondary)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(label)
+        .accessibilityLabel(label)
+        .confirmationDialog(question, isPresented: $confirm) {
+            Button("Elimina", role: .destructive, action: action)
+        } message: {
+            Text(message)
+        }
+    }
+}
+
+/// Elementi in fila che vanno a capo quando la riga è piena.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    private func frames(_ width: CGFloat, _ subviews: Subviews) -> [CGRect] {
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
+        return subviews.map { v in
+            let s = v.sizeThatFits(.unspecified)
+            if x > 0, x + s.width > width { x = 0; y += row + spacing; row = 0 }
+            defer { x += s.width + spacing; row = max(row, s.height) }
+            return CGRect(origin: CGPoint(x: x, y: y), size: s)
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let f = frames(proposal.width ?? .infinity, subviews)
+        return CGSize(width: f.map(\.maxX).max() ?? 0, height: f.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (v, f) in zip(subviews, frames(bounds.width, subviews)) {
+            v.place(at: CGPoint(x: bounds.minX + f.minX, y: bounds.minY + f.minY), proposal: ProposedViewSize(f.size))
+        }
+    }
+}
+
 /// Sezione ancora vuota: spiega a cosa serve e propone il primo passo.
 struct EmptyState<Actions: View>: View {
     let symbol: String
@@ -190,6 +267,17 @@ enum When {
         f.dateTimeStyle = .named
         return f.localizedString(for: date, relativeTo: Date())
     }
+
+    /// Forma breve per le colonne strette: "5 min fa", "14:32", "18 dic".
+    static func short(_ date: Date) -> String {
+        let s = Date().timeIntervalSince(date)
+        if s < 60 { return "adesso" }
+        if s < 3600 { return "\(Int(s / 60)) min fa" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "it_IT")
+        f.dateFormat = Calendar.current.isDateInToday(date) ? "HH:mm" : "d MMM"
+        return f.string(from: date)
+    }
 }
 
 struct AppIconView: View {
@@ -214,7 +302,7 @@ struct PowerButton: View {
         Button(action: action) {
             ZStack {
                 Circle()
-                    .fill(active ? Theme.allowed : Color.primary.opacity(0.08))
+                    .fill(active ? Theme.allowedFill : Color.primary.opacity(0.08))
                 Image(systemName: "power")
                     .font(.system(size: size * 0.42, weight: .bold))
                     .foregroundStyle(active ? Color.white : Color.primary.opacity(0.65))
@@ -288,7 +376,7 @@ struct RuleSwitch: View {
                 Toggle("Consenti a \(name) di usare la rete", isOn: Binding(
                     get: { rule != .blocked },
                     set: { model.setAllowed(key, $0) }))
-                    .toggleStyle(SolidSwitchStyle(tint: isTemporary(rule) ? Theme.warning : Theme.allowed))
+                    .toggleStyle(SolidSwitchStyle(tint: isTemporary(rule) ? Theme.warningFill : Theme.allowedFill))
                     .help(help(rule))
             }
         }
@@ -302,7 +390,7 @@ struct RuleSwitch: View {
 
     private func help(_ rule: AppRule) -> String {
         if model.limitBlocking { return "Limite superato: tutte le app sono bloccate." }
-        let state = rule == .blocked ? "Bloccata" : "Consentita"
+        let state = rule == .blocked ? "Non consentita" : "Consentita"
         return model.isActive ? state : "\(state) quando DataLeash è accesa. Adesso è spenta e nessuna app è bloccata."
     }
 }
@@ -319,7 +407,12 @@ struct AppStatusText: View {
         } else if model.limitBlocking && rule != .always {
             Text("Bloccata: limite raggiunto").foregroundStyle(Theme.blocked)
         } else if model.isActive && rule == .blocked {
-            Text(app.lastBlocked.map { "Bloccata \(When.ago($0))" } ?? "Bloccata").foregroundStyle(Theme.blocked)
+            // Rosso solo se l'app è stata fermata davvero da poco; altrimenti è soltanto la regola.
+            if let d = app.lastBlocked, Date().timeIntervalSince(d) < 3600 {
+                Text("Bloccata \(When.short(d))").foregroundStyle(Theme.blocked)
+            } else {
+                Text("Non consentita").foregroundStyle(.secondary)
+            }
         } else if let rate = model.appRates[app.key], rate >= 1_000 {
             Text("In uso · \(Bytes.rate(rate))").foregroundStyle(Theme.download)
         }
@@ -462,7 +555,7 @@ struct HealthBanner: View {
 
     var body: some View {
         if let info = info {
-            Notice(symbol: "exclamationmark.triangle.fill", tint: Theme.warning,
+            Notice(symbol: "exclamationmark.triangle.fill", tint: Theme.warningFill,
                    title: info.title, detail: compact ? nil : info.detail) {
                 if let button = info.button {
                     Button(button) { info.action() }
@@ -502,6 +595,23 @@ struct HealthBanner: View {
             }
             return ("Connessione al filtro in corso…", "Di solito si risolve da sola in pochi secondi.",
                     nil, {})
+        }
+    }
+}
+
+/// Con zero app consentite accendere DataLeash ferma tutta la rete: va detto prima.
+struct NoAppsNotice: View {
+    @EnvironmentObject var model: AppModel
+    var compact = false
+    let choose: () -> Void
+
+    var body: some View {
+        if model.allowedCount == 0 {
+            Notice(symbol: "exclamationmark.circle.fill", tint: Theme.warningFill,
+                   title: compact ? "0 app consentite" : "«\(model.currentProfile?.name ?? "")»: 0 app consentite",
+                   detail: model.isActive ? "Tutte le app sono bloccate." : compact ? "Se accendi, blocchi tutto." : "Se accendi DataLeash, blocca tutte le app.") {
+                Button("Scegli le app", action: choose)
+            }
         }
     }
 }

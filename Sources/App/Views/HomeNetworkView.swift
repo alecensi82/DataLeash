@@ -63,10 +63,10 @@ struct HomeNetworkView: View {
         Page {
             SectionIntro("I dispositivi collegati alla tua rete e quanta banda usa la casa nel complesso.")
             if !model.network.isConnected {
-                Notice(symbol: "wifi.slash", tint: Theme.warning, title: "Nessuna connessione",
+                Notice(symbol: "wifi.slash", tint: Theme.warningFill, title: "Nessuna connessione",
                        detail: "Collegati alla rete di casa per vedere i dispositivi.") {}
             } else if !lan.allowed {
-                Notice(symbol: "personalhotspot", tint: Theme.warning, title: "Non disponibile su questa rete",
+                Notice(symbol: "personalhotspot", tint: Theme.warningFill, title: "Non disponibile su questa rete",
                        detail: "Sei su un hotspot o su una rete a consumo o con dati ridotti: l'analisi riparte quando torni sulla rete di casa.") {}
             } else {
                 problemNotice
@@ -89,13 +89,13 @@ struct HomeNetworkView: View {
     @ViewBuilder private var problemNotice: some View {
         switch lan.problem {
         case .notPermitted:
-            Notice(symbol: "lock.shield", tint: Theme.warning, title: "Serve l'accesso alla rete locale",
+            Notice(symbol: "lock.shield", tint: Theme.warningFill, title: "Serve l'accesso alla rete locale",
                    detail: "Attiva DataLeash in Impostazioni di Sistema → Privacy e sicurezza → Rete locale, poi riprova.") {
                 Button("Apri Impostazioni") { SystemSettings.openLocalNetwork() }
                 Button("Riprova") { lan.scanNow() }
             }
         case .noNetwork:
-            Notice(symbol: "questionmark.circle", tint: Theme.warning, title: "Rete non riconosciuta",
+            Notice(symbol: "questionmark.circle", tint: Theme.warningFill, title: "Rete non riconosciuta",
                    detail: "Non trovo il router di questa rete.") { Button("Riprova") { lan.scanNow() } }
         case nil:
             EmptyView()
@@ -172,17 +172,14 @@ struct HomeNetworkView: View {
     }
 
     private func filters(_ online: [LANDevice]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Chip(title: "Tutti", count: online.count, selected: category == nil) { category = nil }
-                ForEach(Category.allCases) { c in
-                    let n = online.filter { Category($0.kind) == c }.count
-                    if n > 0 || category == c {
-                        Chip(title: c.rawValue, count: n, selected: category == c) { category = category == c ? nil : c }
-                    }
+        FlowLayout {
+            Chip(title: "Tutti", count: online.count, selected: category == nil) { category = nil }
+            ForEach(Category.allCases) { c in
+                let n = online.filter { Category($0.kind) == c }.count
+                if n > 0 || category == c {
+                    Chip(title: c.rawValue, count: n, selected: category == c) { category = category == c ? nil : c }
                 }
             }
-            .padding(1)
         }
     }
 
@@ -224,13 +221,13 @@ struct HomeNetworkView: View {
     }
 
     private func tile(_ d: LANDevice) -> some View {
-        HStack(spacing: 11) {
+        HStack(spacing: 8) {
             IconTile(symbol: d.kind.symbol, tint: d.online ? Category(d.kind).tint : .secondary, size: 36)
             VStack(alignment: .leading, spacing: 1) {
                 Text(d.name).fontWeight(.medium).truncationMode(.middle)
                 Text(d.detail).font(.caption).foregroundStyle(.secondary)
                 HStack(spacing: 8) {
-                    Text(d.ip).monospacedDigit().foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(d.ip).monospacedDigit().layoutPriority(1).foregroundStyle(.secondary).textSelection(.enabled)
                     Spacer(minLength: 0)
                     if d.online {
                         if let w = d.wifi {
@@ -247,12 +244,7 @@ struct HomeNetworkView: View {
             }
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
-            Menu { actions(d) } label: { Image(systemName: "ellipsis") }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .tint(.secondary)
-                .frame(width: 20)
-                .accessibilityLabel("Opzioni per \(d.name)")
+            MoreMenu(label: "Opzioni per \(d.name)") { actions(d) }.padding(.trailing, -6)
         }
         .card(padding: 11)
         .opacity(d.online ? 1 : 0.7)
@@ -263,8 +255,7 @@ struct HomeNetworkView: View {
     @ViewBuilder private func latency(_ d: LANDevice) -> some View {
         if let ms = d.latency {
             Text(ms < 1 ? "<1 ms" : "\(Int(ms.rounded())) ms")
-                .monospacedDigit()
-                .fontWeight(.medium)
+                .font(Theme.status.weight(.medium).monospacedDigit())
                 .foregroundStyle(ms >= 200 ? Theme.warning : Theme.allowed)
                 .help("Tempo di risposta dentro la rete di casa. I dispositivi in risparmio energetico rispondono più lentamente.")
         }
@@ -284,8 +275,8 @@ struct HomeNetworkView: View {
             if let h = lan.house {
                 let mine = macRates
                 HStack(alignment: .top, spacing: 24) {
-                    direction("Scaricamento", "arrow.down", Theme.download, total: h.rateIn, mac: mine.0)
-                    direction("Invio", "arrow.up", Theme.upload, total: h.rateOut, mac: mine.1)
+                    direction("Download", "arrow.down", Theme.download, total: h.rateIn, mac: mine.0)
+                    direction("Upload", "arrow.up", Theme.upload, total: h.rateOut, mac: mine.1)
                 }
                 Text("Valori indicativi: router e Mac misurano in momenti leggermente diversi. Il consumo di ogni singolo dispositivo non è visibile da qui.")
                     .font(.caption).foregroundStyle(.secondary)

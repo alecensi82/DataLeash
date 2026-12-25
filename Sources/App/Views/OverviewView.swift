@@ -8,13 +8,8 @@ struct OverviewView: View {
         Page {
             hero
             HealthBanner()
+            NoAppsNotice { section = .apps }
             cards
-            if model.isActive && model.currentProfile?.allowed.isEmpty == true {
-                Notice(symbol: "info.circle.fill", tint: Theme.brand, title: "Nessuna app è consentita",
-                       detail: "Con questo profilo la rete è bloccata per tutte le app.") {
-                    Button("Scegli le app") { section = .apps }
-                }
-            }
             HStack(alignment: .top, spacing: 16) {
                 topApps
                 VStack(spacing: 16) {
@@ -34,8 +29,8 @@ struct OverviewView: View {
                 Text(model.isActive ? "DataLeash è accesa" : "DataLeash è spenta")
                     .font(.title2.weight(.semibold))
                 Text(model.isActive
-                     ? "Solo le app consentite nel profilo «\(model.currentProfile?.name ?? "")» possono usare la rete."
-                     : "Nessuna app è bloccata. I consumi vengono comunque registrati.")
+                     ? "Può usare la rete solo chi è consentito nel profilo «\(model.currentProfile?.name ?? "")»: \(model.allowedCountText)."
+                     : "Nessuna app è bloccata. I consumi vengono comunque registrati." + (model.allowedCount > 0 ? " Profilo «\(model.currentProfile?.name ?? "")»: \(model.allowedCountText)." : ""))
                     .foregroundStyle(.secondary)
                 if let rule = model.settings.autoActivatedByRule.flatMap({ id in model.settings.rules.first { $0.id == id } }) {
                     Label("Attivata in automatico: \(rule.condition.label)", systemImage: "wand.and.stars")

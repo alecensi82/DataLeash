@@ -31,7 +31,7 @@ struct ProfilesView: View {
                     IconTile(symbol: "person.crop.rectangle.stack", tint: current ? Theme.allowed : Theme.upload, size: 30)
                     Spacer()
                     if current {
-                        Text("In uso").font(.caption.weight(.semibold)).foregroundStyle(Theme.allowed)
+                        Text("In uso").font(Theme.status.weight(.semibold)).foregroundStyle(Theme.allowed)
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .background(Capsule().fill(Theme.allowed.opacity(0.14)))
                     }
@@ -102,7 +102,7 @@ struct ProfilesView: View {
                             Text(app.name).lineLimit(1)
                         }
                     }
-                    .toggleStyle(TrailingSwitchStyle(tint: Theme.allowed))
+                    .toggleStyle(TrailingSwitchStyle(tint: Theme.allowedFill))
                     .frame(height: 28)
                     .help(app.name)
                 }

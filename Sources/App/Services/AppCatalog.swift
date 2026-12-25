@@ -208,24 +208,18 @@ final class AppCatalog {
 }
 
 enum Bytes {
-    private static let formatter: ByteCountFormatter = {
-        let f = ByteCountFormatter()
-        f.countStyle = .file
-        f.allowsNonnumericFormatting = false
-        return f
-    }()
+    static func format(_ value: Int64) -> String { short(value) }
 
-    static func format(_ value: Int64) -> String {
-        formatter.string(fromByteCount: value)
-    }
-
-    /// Formato compatto per la barra dei menu.
+    /// Formato unico per le quantità, uguale nel pannello, nella finestra e nelle notifiche.
     static func short(_ value: Int64) -> String {
         let v = Double(value)
         if v < 1_000 { return "\(value) B" }
         if v < 1_000_000 { return String(format: "%.0f KB", locale: .current, v / 1_000) }
         if v < 1_000_000_000 { return String(format: v < 10_000_000 ? "%.1f MB" : "%.0f MB", locale: .current, v / 1_000_000) }
-        return String(format: "%.2f GB", locale: .current, v / 1_000_000_000)
+        let (n, unit) = v < 1_000_000_000_000 ? (v / 1_000_000_000, "GB") : (v / 1_000_000_000_000, "TB")
+        // Un valore tondo, come un limite di 120 GB, si legge meglio senza decimali.
+        let whole = (n * 100).rounded().truncatingRemainder(dividingBy: 100) == 0
+        return String(format: whole ? "%.0f %@" : "%.2f %@", locale: .current, n, unit)
     }
 
     /// Velocità in byte/s, es. "1.2 MB/s".
